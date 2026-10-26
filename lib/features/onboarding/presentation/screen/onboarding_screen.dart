@@ -17,17 +17,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   static const List<_OnboardingData> _pages = [
     _OnboardingData(
+      image: 'assets/images/onboarding_illustration.png',
       icon: Icons.search_rounded,
       title: 'Explore every\nopportunity',
       description: 'Discover competitions that match your skills, interests, and ambition.',
     ),
     _OnboardingData(
+      image: 'assets/images/onboarding_illustration2.png',
       icon: Icons.person_outline_rounded,
       title: 'Build your best team',
       description:
           'Get ready to collaborate and turn your ideas into meaningful work.',
     ),
     _OnboardingData(
+      image: 'assets/images/onboarding_illustration3.png',
       icon: Icons.emoji_events_outlined,
       title: 'Track every milestone',
       description: 'Keep your competition journey organized from registration to results.',
@@ -121,7 +124,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
           Expanded(
             flex: 5,
-            child: Center(child: _OnboardingIllustration(icon: data.icon)),
+            child: Center(
+              child: _OnboardingIllustration(
+                image: data.image,
+                icon: data.icon,
+              ),
+            ),
           ),
 
           Expanded(
@@ -241,20 +249,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
 class _OnboardingData {
   const _OnboardingData({
+    required this.image,
     required this.icon,
     required this.title,
     required this.description,
   });
 
+  final String image;
   final IconData icon;
   final String title;
   final String description;
 }
 
 class _OnboardingIllustration extends StatelessWidget {
-  const _OnboardingIllustration({required this.icon});
+  const _OnboardingIllustration({required this.icon, required this.image});
 
   final IconData icon;
+  final String image;
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +278,7 @@ class _OnboardingIllustration extends StatelessWidget {
           width: size,
           height: size,
           child: Image.asset(
-            'assets/images/onboarding_illustration.png',
+            image,
             width: size,
             height: size,
             fit: BoxFit.contain,
