@@ -1,5 +1,6 @@
 import 'package:app/features/explore/presentation/screen/explore_screen.dart';
 import 'package:app/features/home/presentation/screen/home_screen.dart';
+import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
@@ -42,6 +43,14 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/my-competitions',
               builder: (context, state) => const MyCompetitionsScreen(),
+              routes: [
+                GoRoute(
+                  path: ':competitionId',
+                  builder: (context, state) => CompetitionDetailScreen(
+                    competitionId: state.pathParameters['competitionId']!,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
