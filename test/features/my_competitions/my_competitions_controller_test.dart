@@ -45,13 +45,42 @@ void main() {
         'competition-3',
         'competition-4',
       ]);
-      expect(participations.every((p) => p.posterUrl == null), isTrue);
       expect(
-        participations.where((p) => p.isBookmarked),
-        hasLength(1),
-        reason: 'only participation-1 is bookmarked in the seed data',
+        participations.every((p) => p.posterUrl == ''),
+        isTrue,
+        reason: "every seed uses '' so the poster-placeholder path is shown",
       );
-      expect(participations.first.isBookmarked, isTrue);
+      expect(
+        participations.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+        <String>['participation-2'],
+        reason: 'only the Preparing seed row is bookmarked (PRD §12.2)',
+      );
+      expect(participations[1].isBookmarked, isTrue);
+      // PRD §12.2 example rows: titles, execution dates and modes.
+      expect(participations.map((p) => p.title).toList(), <String>[
+        'National UI/UX Design Competition',
+        'Software Development Competition',
+        'National Innovation Challenge',
+        'National Data Science Competition',
+      ]);
+      expect(participations.map((p) => p.mode).toList(), <CompetitionMode>[
+        CompetitionMode.online,
+        CompetitionMode.offline,
+        CompetitionMode.hybrid,
+        CompetitionMode.offline,
+      ]);
+      expect(participations.map((p) => p.startDate).toList(), <DateTime>[
+        DateTime(2026, 11, 10),
+        DateTime(2026, 11, 20),
+        DateTime(2026, 10, 15),
+        DateTime(2026, 9, 5),
+      ]);
+      expect(participations.map((p) => p.endDate).toList(), <DateTime>[
+        DateTime(2026, 11, 12),
+        DateTime(2026, 11, 22),
+        DateTime(2026, 10, 17),
+        DateTime(2026, 9, 7),
+      ]);
     });
 
     test('exactly three of the four seeds count as active', () async {
@@ -99,9 +128,12 @@ void main() {
 
       expect(updated.status, ParticipationStatus.completed);
       // Untouched fields survive the mutation.
-      expect(updated.competitionName, 'GEMASTIK XIX 2026');
-      expect(updated.isBookmarked, isTrue);
+      expect(updated.title, 'National UI/UX Design Competition');
+      expect(updated.posterUrl, '');
+      expect(updated.startDate, DateTime(2026, 11, 10));
+      expect(updated.endDate, DateTime(2026, 11, 12));
       expect(updated.mode, CompetitionMode.online);
+      expect(updated.isBookmarked, isFalse);
       expect(
         participations.where((p) => p.status == ParticipationStatus.completed),
         hasLength(2),
@@ -114,21 +146,22 @@ void main() {
         mutationLatency: Duration.zero,
       );
 
-      await repository.setBookmark('participation-2', true);
+      // participation-2 is the seeded bookmark (PRD §12.2); unbookmark it...
+      await repository.setBookmark('participation-2', false);
+      // ...and bookmark a different row.
+      await repository.setBookmark('participation-1', true);
+
       final participations = await repository.fetchParticipations();
 
       expect(
-        participations
-            .firstWhere((p) => p.id == 'participation-2')
-            .isBookmarked,
-        isTrue,
+        participations.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+        <String>['participation-1'],
       );
       // The status is untouched by a bookmark change.
       expect(
         participations.firstWhere((p) => p.id == 'participation-2').status,
         ParticipationStatus.preparing,
       );
-      expect(participations.where((p) => p.isBookmarked), hasLength(2));
     });
 
     test('updateStatus and setBookmark silently ignore unknown ids', () async {
@@ -154,7 +187,10 @@ void main() {
           ParticipationStatus.completed,
         ],
       );
-      expect(participations.where((p) => p.isBookmarked), hasLength(1));
+      expect(
+        participations.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+        <String>['participation-2'],
+      );
     });
 
     test('fetchParticipations throws when throwOnFetch is true', () async {
@@ -252,8 +288,8 @@ void main() {
 
         final updated = after.firstWhere((p) => p.id == 'participation-1');
         expect(updated.status, ParticipationStatus.completed);
-        expect(updated.competitionName, 'GEMASTIK XIX 2026');
-        expect(updated.isBookmarked, isTrue);
+        expect(updated.title, 'National UI/UX Design Competition');
+        expect(updated.isBookmarked, isFalse);
         expect(
           after
               .where((p) => p.id != 'participation-1')
@@ -357,7 +393,7 @@ void main() {
         );
         expect(
           before.firstWhere((p) => p.id == 'participation-1').isBookmarked,
-          isTrue,
+          isFalse,
         );
 
         final notifier = container.read(
@@ -369,13 +405,17 @@ void main() {
         final afterFirst = container
             .read(myCompetitionsControllerProvider)
             .requireValue;
-        final unbookmarked = afterFirst.firstWhere(
+        final bookmarked = afterFirst.firstWhere(
           (p) => p.id == 'participation-1',
         );
-        expect(unbookmarked.isBookmarked, isFalse);
+        expect(bookmarked.isBookmarked, isTrue);
         // Status and the other records are untouched.
-        expect(unbookmarked.status, ParticipationStatus.planned);
-        expect(afterFirst.where((p) => p.isBookmarked), isEmpty);
+        expect(bookmarked.status, ParticipationStatus.planned);
+        expect(bookmarked.title, 'National UI/UX Design Competition');
+        expect(
+          afterFirst.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+          <String>['participation-1', 'participation-2'],
+        );
 
         await notifier.toggleBookmark('participation-1');
 
@@ -384,23 +424,94 @@ void main() {
             .requireValue;
         expect(
           afterSecond.firstWhere((p) => p.id == 'participation-1').isBookmarked,
-          isTrue,
+          isFalse,
           reason: 'toggling twice must restore the original flag',
         );
-        expect(afterSecond.where((p) => p.isBookmarked), hasLength(1));
+        expect(
+          afterSecond.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+          <String>['participation-2'],
+          reason: 'only the seeded bookmark survives the double toggle',
+        );
 
         expect(fake.setBookmarkCalls, hasLength(2));
         expect(fake.setBookmarkCalls.first.$1, 'participation-1');
-        expect(fake.setBookmarkCalls.first.$2, isFalse);
+        expect(fake.setBookmarkCalls.first.$2, isTrue);
         expect(fake.setBookmarkCalls.last.$1, 'participation-1');
-        expect(fake.setBookmarkCalls.last.$2, isTrue);
+        expect(fake.setBookmarkCalls.last.$2, isFalse);
         expect(fake.calls, <String>[
           'fetchParticipations',
-          'setBookmark(participation-1, false)',
           'setBookmark(participation-1, true)',
+          'setBookmark(participation-1, false)',
         ]);
       },
     );
+
+    test('publishes the new flag optimistically before the write resolves '
+        '(PRD §9.8)', () async {
+      final fake = _FakeMyCompetitionsRepository();
+      final container = _createContainer(fake);
+      final before = await container.read(
+        myCompetitionsControllerProvider.future,
+      );
+      expect(
+        before.firstWhere((p) => p.id == 'participation-1').isBookmarked,
+        isFalse,
+      );
+
+      final notifier = container.read(
+        myCompetitionsControllerProvider.notifier,
+      );
+      final gate = Completer<void>();
+      fake.setBookmarkGate = gate;
+
+      // Deliberately NOT awaited: the optimistic flip has to be visible
+      // while the repository write is still parked on the gate.
+      final toggle = notifier.toggleBookmark('participation-1');
+
+      expect(gate.isCompleted, isFalse);
+      expect(fake.setBookmarkCallCount, 1);
+      expect(
+        container
+            .read(myCompetitionsControllerProvider)
+            .requireValue
+            .firstWhere((p) => p.id == 'participation-1')
+            .isBookmarked,
+        isTrue,
+        reason: 'PRD §9.8 demands an immediate optimistic update',
+      );
+      expect(
+        container
+            .read(myCompetitionsControllerProvider)
+            .requireValue
+            .where((p) => p.isBookmarked)
+            .map((p) => p.id)
+            .toList(),
+        <String>['participation-1', 'participation-2'],
+        reason: 'the optimistic flip is added on top of the seeded bookmark',
+      );
+
+      gate.complete();
+      await toggle;
+
+      final after = container
+          .read(myCompetitionsControllerProvider)
+          .requireValue;
+      expect(
+        after.firstWhere((p) => p.id == 'participation-1').isBookmarked,
+        isTrue,
+        reason: 'the successful write keeps the optimistic value',
+      );
+      expect(
+        after.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+        <String>['participation-1', 'participation-2'],
+      );
+      expect(fake.setBookmarkCalls.single.$1, 'participation-1');
+      expect(fake.setBookmarkCalls.single.$2, isTrue);
+      expect(fake.calls, <String>[
+        'fetchParticipations',
+        'setBookmark(participation-1, true)',
+      ]);
+    });
 
     test('does nothing at all for an unknown id', () async {
       final fake = _FakeMyCompetitionsRepository();
@@ -444,21 +555,101 @@ void main() {
           state.requireValue
               .firstWhere((p) => p.id == 'participation-1')
               .isBookmarked,
-          isTrue,
+          isFalse,
+          reason:
+              'PRD §9.8: the failed write reverts the optimistic flip, so the '
+              'previous flag is preserved',
         );
+        // The write that failed carried the optimistic value.
+        expect(fake.setBookmarkCalls.single.$1, 'participation-1');
+        expect(fake.setBookmarkCalls.single.$2, isTrue);
       },
     );
 
-    test('ignores a repeat tap while a toggle for the same id is already in flight', () async {
+    test('reverts the optimistic flip on failure, propagates the error and '
+        'releases the in-flight guard', () async {
+      final fake = _FakeMyCompetitionsRepository(throwOnSetBookmark: true);
+      final container = _createContainer(fake);
+      await container.read(myCompetitionsControllerProvider.future);
+
+      final notifier = container.read(
+        myCompetitionsControllerProvider.notifier,
+      );
+
+      // Deliberately NOT awaited: the optimistic flip must land before the
+      // failing write resolves (PRD §9.8).
+      final failingToggle = notifier.toggleBookmark('participation-2');
+
+      expect(fake.setBookmarkCallCount, 1);
+      expect(
+        container
+            .read(myCompetitionsControllerProvider)
+            .requireValue
+            .firstWhere((p) => p.id == 'participation-2')
+            .isBookmarked,
+        isFalse,
+        reason: 'the optimistic flip is published before the failure arrives',
+      );
+
+      await expectLater(
+        failingToggle,
+        throwsA(isA<_FakeRepositoryException>()),
+      );
+
+      final afterFailure = container
+          .read(myCompetitionsControllerProvider)
+          .requireValue;
+      expect(
+        afterFailure.firstWhere((p) => p.id == 'participation-2').isBookmarked,
+        isTrue,
+        reason: 'a failed write must revert the optimistic flip',
+      );
+      expect(
+        afterFailure.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+        <String>['participation-2'],
+        reason: 'the revert restores exactly the original flags',
+      );
+      expect(
+        container.read(myCompetitionsControllerProvider).hasError,
+        isFalse,
+      );
+
+      // The guard is released in a `finally`: were it leaked, this retry
+      // would silently no-op and never reach the repository again.
+      fake.throwOnSetBookmark = false;
+      await notifier.toggleBookmark('participation-2');
+
+      final afterRetry = container
+          .read(myCompetitionsControllerProvider)
+          .requireValue;
+      expect(
+        afterRetry.firstWhere((p) => p.id == 'participation-2').isBookmarked,
+        isFalse,
+        reason: 'the retry must actually flip the flag',
+      );
+      expect(fake.setBookmarkCallCount, 2);
+      expect(fake.setBookmarkCalls.map((call) => call.$2).toList(), <bool>[
+        false,
+        false,
+      ]);
+      expect(fake.calls, <String>[
+        'fetchParticipations',
+        'setBookmark(participation-2, false)',
+        'setBookmark(participation-2, false)',
+      ]);
+    });
+
+    test('ignores a repeat tap while a toggle for the same id is already in '
+        'flight', () async {
       final fake = _FakeMyCompetitionsRepository();
       final container = _createContainer(fake);
       final before = await container.read(
         myCompetitionsControllerProvider.future,
       );
       expect(
-        before.firstWhere((p) => p.id == 'participation-2').isBookmarked,
+        before.firstWhere((p) => p.id == 'participation-1').isBookmarked,
         isFalse,
-        reason: 'participation-2 starts unbookmarked',
+        reason: 'participation-1 starts unbookmarked',
       );
 
       final notifier = container.read(
@@ -470,8 +661,8 @@ void main() {
       // Neither future is awaited yet: the first toggle is parked on the
       // gate, so its per-id in-flight guard is still set when the repeat tap
       // arrives.
-      final firstToggle = notifier.toggleBookmark('participation-2');
-      final secondToggle = notifier.toggleBookmark('participation-2');
+      final firstToggle = notifier.toggleBookmark('participation-1');
+      final secondToggle = notifier.toggleBookmark('participation-1');
 
       // Deterministic: the fake logs the call before it suspends on the
       // gate, so a leaky guard would already show two calls here.
@@ -486,24 +677,24 @@ void main() {
           .read(myCompetitionsControllerProvider)
           .requireValue;
       expect(
-        after.firstWhere((p) => p.id == 'participation-2').isBookmarked,
+        after.firstWhere((p) => p.id == 'participation-1').isBookmarked,
         isTrue,
         reason: 'exactly one flip: false -> true',
       );
       expect(
-        after.where((p) => p.isBookmarked),
-        hasLength(2),
+        after.where((p) => p.isBookmarked).map((p) => p.id).toList(),
+        <String>['participation-1', 'participation-2'],
         reason: 'only the toggled record gained a bookmark',
       );
       expect(
-        after.firstWhere((p) => p.id == 'participation-2').status,
-        ParticipationStatus.preparing,
+        after.firstWhere((p) => p.id == 'participation-1').status,
+        ParticipationStatus.planned,
         reason: 'a bookmark toggle never touches the status',
       );
       expect(fake.setBookmarkCallCount, 1);
       expect(fake.calls, <String>[
         'fetchParticipations',
-        'setBookmark(participation-2, true)',
+        'setBookmark(participation-1, true)',
       ]);
     });
 
@@ -520,10 +711,19 @@ void main() {
         final gate = Completer<void>();
         fake.setBookmarkGate = gate;
 
-        // Toggle participation-2 (preparing, unbookmarked) and park it.
+        // Toggle participation-2 (preparing, bookmarked) and park it.
         final toggle = notifier.toggleBookmark('participation-2');
         expect(fake.setBookmarkCallCount, 1);
         expect(gate.isCompleted, isFalse);
+        expect(
+          container
+              .read(myCompetitionsControllerProvider)
+              .requireValue
+              .firstWhere((p) => p.id == 'participation-2')
+              .isBookmarked,
+          isFalse,
+          reason: 'the optimistic flip lands before the write resolves',
+        );
 
         // While the bookmark write is in flight the status of the very same
         // participation changes; the fake applies it instantly.
@@ -531,13 +731,15 @@ void main() {
           'participation-2',
           ParticipationStatus.completed,
         );
+        final duringFlight = container
+            .read(myCompetitionsControllerProvider)
+            .requireValue
+            .firstWhere((p) => p.id == 'participation-2');
+        expect(duringFlight.status, ParticipationStatus.completed);
         expect(
-          container
-              .read(myCompetitionsControllerProvider)
-              .requireValue
-              .firstWhere((p) => p.id == 'participation-2')
-              .status,
-          ParticipationStatus.completed,
+          duringFlight.isBookmarked,
+          isFalse,
+          reason: 'the status update must not resurrect the bookmark',
         );
 
         gate.complete();
@@ -550,11 +752,11 @@ void main() {
         expect(
           updated.status,
           ParticipationStatus.completed,
-          reason: 'the post-await re-read must not revert the status change',
+          reason: 'the post-await merge must not revert the status change',
         );
         expect(
           updated.isBookmarked,
-          isTrue,
+          isFalse,
           reason: 'the toggle itself must still be published',
         );
         expect(
@@ -565,16 +767,17 @@ void main() {
         );
         expect(container.read(activeParticipationCountProvider), 2);
         expect(fake.setBookmarkCalls.single.$1, 'participation-2');
-        expect(fake.setBookmarkCalls.single.$2, isTrue);
+        expect(fake.setBookmarkCalls.single.$2, isFalse);
         expect(fake.calls, <String>[
           'fetchParticipations',
-          'setBookmark(participation-2, true)',
+          'setBookmark(participation-2, false)',
           'updateStatus(participation-2, completed)',
         ]);
       },
     );
 
-    test('merges the toggle into the latest state when the item started bookmarked', () async {
+    test('merges the toggle into the latest state when the item started '
+        'bookmarked', () async {
       final fake = _FakeMyCompetitionsRepository();
       final container = _createContainer(fake);
       await container.read(myCompetitionsControllerProvider.future);
@@ -585,12 +788,12 @@ void main() {
       final gate = Completer<void>();
       fake.setBookmarkGate = gate;
 
-      // participation-1 starts bookmarked, so the toggle unbookmarks it.
-      final toggle = notifier.toggleBookmark('participation-1');
+      // participation-2 starts bookmarked, so the toggle unbookmarks it.
+      final toggle = notifier.toggleBookmark('participation-2');
       expect(fake.setBookmarkCallCount, 1);
 
       await notifier.updateStatus(
-        'participation-1',
+        'participation-2',
         ParticipationStatus.completed,
       );
 
@@ -600,15 +803,15 @@ void main() {
       final updated = container
           .read(myCompetitionsControllerProvider)
           .requireValue
-          .firstWhere((p) => p.id == 'participation-1');
+          .firstWhere((p) => p.id == 'participation-2');
       expect(updated.isBookmarked, isFalse);
       expect(
         updated.status,
         ParticipationStatus.completed,
         reason: 'the bookmark publish must not roll the status back',
       );
-      expect(updated.competitionName, 'GEMASTIK XIX 2026');
-      expect(fake.setBookmarkCalls.single.$1, 'participation-1');
+      expect(updated.title, 'Software Development Competition');
+      expect(fake.setBookmarkCalls.single.$1, 'participation-2');
       expect(fake.setBookmarkCalls.single.$2, isFalse);
     });
 
@@ -635,8 +838,8 @@ void main() {
           afterFailure
               .firstWhere((p) => p.id == 'participation-1')
               .isBookmarked,
-          isTrue,
-          reason: 'a failed write must leave the published flag untouched',
+          isFalse,
+          reason: 'a failed write must leave the published flag reverted',
         );
         expect(fake.setBookmarkCallCount, 1);
 
@@ -650,18 +853,18 @@ void main() {
             .requireValue;
         expect(
           afterRetry.firstWhere((p) => p.id == 'participation-1').isBookmarked,
-          isFalse,
+          isTrue,
           reason: 'the retry must actually flip the flag',
         );
         expect(fake.setBookmarkCallCount, 2);
         expect(fake.setBookmarkCalls.map((call) => call.$2).toList(), <bool>[
-          false,
-          false,
+          true,
+          true,
         ]);
         expect(fake.calls, <String>[
           'fetchParticipations',
-          'setBookmark(participation-1, false)',
-          'setBookmark(participation-1, false)',
+          'setBookmark(participation-1, true)',
+          'setBookmark(participation-1, true)',
         ]);
       },
     );
@@ -697,7 +900,8 @@ void main() {
       },
     );
 
-    test('a one-shot fetch failure surfaces as AsyncError, the next refresh recovers', () async {
+    test('a one-shot fetch failure surfaces as AsyncError, the next refresh '
+        'recovers', () async {
       final fake = _FakeMyCompetitionsRepository();
       final container = _createContainer(fake);
       await container.read(myCompetitionsControllerProvider.future);
@@ -828,46 +1032,55 @@ ProviderContainer _createContainer(MyCompetitionsRepository repository) {
   return container;
 }
 
-/// Mirrors the shipped mock's seed data: four participations, one per status,
-/// ids `participation-1`..`participation-4`, every `posterUrl` `null` and only
-/// `participation-1` bookmarked.
+/// Mirrors the shipped mock's seed data (PRD v1.0 §12.2): four participations,
+/// one per status, ids `participation-1`..`participation-4`, every `posterUrl`
+/// `''` and only `participation-2` bookmarked.
 List<CompetitionParticipation> _seedParticipations() {
   return <CompetitionParticipation>[
     CompetitionParticipation(
       id: 'participation-1',
-      userId: 'user-1',
+      userId: 'mock-user-1',
       competitionId: 'competition-1',
-      competitionName: 'GEMASTIK XIX 2026',
+      title: 'National UI/UX Design Competition',
+      posterUrl: '',
       status: ParticipationStatus.planned,
-      date: DateTime(2026, 11, 15),
+      startDate: DateTime(2026, 11, 10),
+      endDate: DateTime(2026, 11, 12),
       mode: CompetitionMode.online,
-      isBookmarked: true,
     ),
     CompetitionParticipation(
       id: 'participation-2',
-      userId: 'user-1',
+      userId: 'mock-user-1',
       competitionId: 'competition-2',
-      competitionName: 'Telkom University Innovation Challenge',
+      title: 'Software Development Competition',
+      posterUrl: '',
       status: ParticipationStatus.preparing,
-      date: DateTime(2026, 12, 5),
+      startDate: DateTime(2026, 11, 20),
+      endDate: DateTime(2026, 11, 22),
       mode: CompetitionMode.offline,
+      isBookmarked: true,
     ),
     CompetitionParticipation(
       id: 'participation-3',
-      userId: 'user-1',
+      userId: 'mock-user-1',
       competitionId: 'competition-3',
-      competitionName: 'Indonesia Android Kejar — National Round',
+      title: 'National Innovation Challenge',
+      posterUrl: '',
       status: ParticipationStatus.registered,
-      date: DateTime(2027, 1, 20),
+      startDate: DateTime(2026, 10, 15),
+      endDate: DateTime(2026, 10, 17),
       mode: CompetitionMode.hybrid,
     ),
     CompetitionParticipation(
       id: 'participation-4',
-      userId: 'user-1',
+      userId: 'mock-user-1',
       competitionId: 'competition-4',
-      competitionName: 'PKM-KC 2026',
+      title: 'National Data Science Competition',
+      posterUrl: '',
       status: ParticipationStatus.completed,
-      date: DateTime(2026, 8, 10),
+      startDate: DateTime(2026, 9, 5),
+      endDate: DateTime(2026, 9, 7),
+      mode: CompetitionMode.offline,
     ),
   ];
 }
@@ -919,7 +1132,8 @@ class _FakeMyCompetitionsRepository implements MyCompetitionsRepository {
   Completer<void>? fetchGate;
 
   /// When set, [setBookmark] stays pending until this completer completes —
-  /// used to observe the per-id in-flight guard deterministically.
+  /// used to observe the per-id in-flight guard and the optimistic publish
+  /// deterministically.
   Completer<void>? setBookmarkGate;
 
   bool _failNextFetch;

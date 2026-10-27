@@ -1,4 +1,5 @@
-/// Widget tests for the "My Competitions" screen (FR-01..FR-08, PRD §7/§12).
+/// Widget tests for the "My Competitions" screen (FR-01..FR-08, PRD v1.0
+/// §7/§9/§12).
 ///
 /// Harness notes:
 /// * [FakeMyCompetitionsRepository] is a hand-rolled double injected through
@@ -6,12 +7,20 @@
 ///   a mutable in-memory list, applies zero latency by default, can be told to
 ///   fail fetches (once or always) as well as bookmark/status mutations, and
 ///   logs every call it receives.
+/// * [FakeMyCompetitionsRepository.setBookmarkGate] holds a bookmark write in
+///   flight so the optimistic update required by PRD v1.0 §9.8 can be observed
+///   on a single frame, before the repository completes.
 /// * Navigation tests build a *local* [GoRouter] instead of the app's global
 ///   `appRouter`, which boots at `/splash` and leaves a pending 3-second timer.
 /// * Assertions use the PRD copy verbatim; finders are scoped to a single
 ///   [CompetitionCard] or [UpdateStatusSheet] whenever a string such as
 ///   "Planned" or "Update Status" appears in more than one place.
+/// * Fixtures follow the PRD v1.0 participation contract (`title`, nullable
+///   `startDate`, optional `endDate`, nullable-or-empty `posterUrl`); no
+///   fixture uses a non-empty url, so no network image is ever requested.
 library;
+
+import 'dart:async';
 
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
@@ -38,6 +47,7 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
     this.failFetchAttempts = 0,
     this.throwOnSetBookmark = false,
     this.throwOnUpdateStatus = false,
+    this.setBookmarkGate,
   }) : _items = List<CompetitionParticipation>.of(items);
 
   /// Delay applied to every [fetchParticipations] call.
@@ -59,6 +69,12 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
   /// When `true`, every [updateStatus] call throws (after being logged and
   /// delayed) and the in-memory list is left untouched.
   final bool throwOnUpdateStatus;
+
+  /// Optional gate for [setBookmark]: when set, the call stays pending until
+  /// the completer completes (instead of waiting [mutationLatency]), which lets
+  /// a test observe the optimistic bookmark state while the write is still in
+  /// flight (PRD v1.0 §9.8). Tests must always complete the gate.
+  final Completer<void>? setBookmarkGate;
 
   final List<CompetitionParticipation> _items;
 
@@ -99,7 +115,12 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
   @override
   Future<void> setBookmark(String participationId, bool bookmarked) async {
     calls.add('setBookmark:$participationId:$bookmarked');
-    await Future<void>.delayed(mutationLatency);
+    final gate = setBookmarkGate;
+    if (gate != null) {
+      await gate.future;
+    } else {
+      await Future<void>.delayed(mutationLatency);
+    }
     if (throwOnSetBookmark) {
       throw StateError('Simulated bookmark failure');
     }
@@ -127,9 +148,10 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
 CompetitionParticipation _participation({
   required String id,
   required String competitionId,
-  required String name,
+  required String title,
   required ParticipationStatus status,
-  required DateTime date,
+  DateTime? startDate,
+  DateTime? endDate,
   CompetitionMode? mode,
   String? posterUrl,
   bool isBookmarked = false,
@@ -138,49 +160,51 @@ CompetitionParticipation _participation({
     id: id,
     userId: 'user-1',
     competitionId: competitionId,
-    competitionName: name,
+    title: title,
     posterUrl: posterUrl,
     status: status,
-    date: date,
+    startDate: startDate,
+    endDate: endDate,
     mode: mode,
     isBookmarked: isBookmarked,
   );
 }
 
 /// Four participations, one per status: active count is 3 and every status tab
-/// shows exactly one card. Only the completed one is bookmarked.
+/// shows exactly one card. Only the completed one is bookmarked. The seed
+/// fixture carries no `endDate`; date-range cases use `_plannedWithDateRange()`.
 List<CompetitionParticipation> _seedParticipations() {
   return <CompetitionParticipation>[
     _participation(
       id: 'participation-1',
       competitionId: 'competition-1',
-      name: 'Alpha Hackathon',
+      title: 'Alpha Hackathon',
       status: ParticipationStatus.planned,
-      date: DateTime(2026, 11, 5),
+      startDate: DateTime(2026, 11, 5),
       mode: CompetitionMode.online,
     ),
     _participation(
       id: 'participation-2',
       competitionId: 'competition-2',
-      name: 'Beta Bootcamp',
+      title: 'Beta Bootcamp',
       status: ParticipationStatus.preparing,
-      date: DateTime(2026, 12, 1),
+      startDate: DateTime(2026, 12, 1),
       mode: CompetitionMode.offline,
     ),
     _participation(
       id: 'participation-3',
       competitionId: 'competition-3',
-      name: 'Gamma Game Jam',
+      title: 'Gamma Game Jam',
       status: ParticipationStatus.registered,
-      date: DateTime(2027, 1, 20),
+      startDate: DateTime(2027, 1, 20),
       mode: CompetitionMode.hybrid,
     ),
     _participation(
       id: 'participation-4',
       competitionId: 'competition-4',
-      name: 'Delta Datathon',
+      title: 'Delta Datathon',
       status: ParticipationStatus.completed,
-      date: DateTime(2026, 8, 10),
+      startDate: DateTime(2026, 8, 10),
       isBookmarked: true,
     ),
   ];
@@ -192,11 +216,79 @@ List<CompetitionParticipation> _plannedOnly() {
     _participation(
       id: 'participation-1',
       competitionId: 'competition-1',
-      name: 'Alpha Hackathon',
+      title: 'Alpha Hackathon',
       status: ParticipationStatus.planned,
-      date: DateTime(2026, 11, 5),
+      startDate: DateTime(2026, 11, 5),
       mode: CompetitionMode.online,
     ),
+  ];
+}
+
+/// A single planned participation whose start date is unknown (PRD §9.6).
+List<CompetitionParticipation> _plannedWithoutStartDate() {
+  return <CompetitionParticipation>[
+    _participation(
+      id: 'participation-1',
+      competitionId: 'competition-1',
+      title: 'Alpha Hackathon',
+      status: ParticipationStatus.planned,
+      mode: CompetitionMode.online,
+    ),
+  ];
+}
+
+/// A single planned participation running 2026-11-10 → 2026-11-12, used to
+/// assert the ranged date copy (PRD §9.6).
+List<CompetitionParticipation> _plannedWithDateRange() {
+  return <CompetitionParticipation>[
+    _participation(
+      id: 'participation-1',
+      competitionId: 'competition-1',
+      title: 'Alpha Hackathon',
+      status: ParticipationStatus.planned,
+      startDate: DateTime(2026, 11, 10),
+      endDate: DateTime(2026, 11, 12),
+      mode: CompetitionMode.online,
+    ),
+  ];
+}
+
+/// Two planned participations exercising both poster fallbacks: a `null`
+/// poster url and an empty string (PRD §9.3/§14.5).
+List<CompetitionParticipation> _posterFallbacks() {
+  return <CompetitionParticipation>[
+    _participation(
+      id: 'participation-1',
+      competitionId: 'competition-1',
+      title: 'Alpha Hackathon',
+      status: ParticipationStatus.planned,
+      startDate: DateTime(2026, 11, 5),
+      mode: CompetitionMode.online,
+    ),
+    _participation(
+      id: 'participation-2',
+      competitionId: 'competition-2',
+      title: 'Beta Bootcamp',
+      status: ParticipationStatus.planned,
+      startDate: DateTime(2026, 11, 6),
+      mode: CompetitionMode.offline,
+      posterUrl: '',
+    ),
+  ];
+}
+
+/// Six planned participations, long enough to scroll on a phone-sized screen.
+List<CompetitionParticipation> _manyPlanned() {
+  return <CompetitionParticipation>[
+    for (var index = 1; index <= 6; index++)
+      _participation(
+        id: 'participation-$index',
+        competitionId: 'competition-$index',
+        title: 'Scroll Competition $index',
+        status: ParticipationStatus.planned,
+        startDate: DateTime(2026, 11, index),
+        mode: CompetitionMode.online,
+      ),
   ];
 }
 
@@ -258,16 +350,20 @@ Future<void> _pumpScreenWithRouter(
   );
 }
 
-/// Finds the [CompetitionCard] whose name is [name].
-Finder _cardFor(String name) {
+/// Finds the [CompetitionCard] whose title is [title].
+Finder _cardFor(String title) {
   return find.ancestor(
-    of: find.text(name),
+    of: find.text(title),
     matching: find.byType(CompetitionCard),
   );
 }
 
 /// Finds the [ChoiceChip] carrying [label], e.g. `Completed (1)`.
 Finder _chipFor(String label) => find.widgetWithText(ChoiceChip, label);
+
+/// Finds the bookmark [IconButton] inside [card].
+Finder _bookmarkButtonIn(Finder card) =>
+    find.descendant(of: card, matching: find.byTooltip('Bookmark'));
 
 void main() {
   testWidgets('AppBar shows "My Competitions"', (WidgetTester tester) async {
@@ -372,7 +468,7 @@ void main() {
   });
 
   testWidgets(
-    'card renders name, badge, date, mode, button and bookmark icon',
+    'card renders title, badge, date, mode, button and bookmark icon',
     (WidgetTester tester) async {
       await _pumpScreen(
         tester,
@@ -387,6 +483,7 @@ void main() {
         find.descendant(of: plannedCard, matching: find.text('Planned')),
         findsOneWidget,
       );
+      // No `endDate` fixture → the single start date is rendered (PRD §9.6).
       expect(
         find.descendant(of: plannedCard, matching: find.text('5 Nov 2026')),
         findsOneWidget,
@@ -438,6 +535,57 @@ void main() {
   );
 
   testWidgets(
+    'card shows "Date TBD" when the start date is unknown (PRD §9.6)',
+    (WidgetTester tester) async {
+      await _pumpScreen(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: _plannedWithoutStartDate(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final card = _cardFor('Alpha Hackathon');
+      expect(card, findsOneWidget);
+
+      // The date row always renders; a null `startDate` falls back to the copy.
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byIcon(Icons.calendar_today_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Date TBD')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'card shows an en dash date range for multi-day competitions (PRD §9.6)',
+    (WidgetTester tester) async {
+      await _pumpScreen(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: _plannedWithDateRange(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final card = _cardFor('Alpha Hackathon');
+      expect(card, findsOneWidget);
+
+      // Exact copy from PRD §9.6: en dash (U+2013), not a hyphen.
+      expect(
+        find.descendant(of: card, matching: find.text('10 \u2013 12 Nov 2026')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
     'bookmark toggle calls the repository and flips the icon (FR-08)',
     (WidgetTester tester) async {
       final repository = FakeMyCompetitionsRepository(
@@ -447,10 +595,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final plannedCard = _cardFor('Alpha Hackathon');
-      final bookmarkButton = find.descendant(
-        of: plannedCard,
-        matching: find.byTooltip('Bookmark'),
-      );
+      final bookmarkButton = _bookmarkButtonIn(plannedCard);
       expect(bookmarkButton, findsOneWidget);
       expect(
         find.descendant(
@@ -475,6 +620,138 @@ void main() {
         findsOneWidget,
       );
       expect(repository.calls, contains('setBookmark:participation-1:true'));
+    },
+  );
+
+  testWidgets(
+    'bookmark flips optimistically before the repository completes (PRD §9.8)',
+    (WidgetTester tester) async {
+      // The gate keeps the repository write in flight so the single-frame
+      // assertion below can only pass through the optimistic local update.
+      final gate = Completer<void>();
+      final repository = FakeMyCompetitionsRepository(
+        items: _plannedOnly(),
+        setBookmarkGate: gate,
+      );
+      await _pumpScreen(tester, repository: repository);
+      await tester.pumpAndSettle();
+
+      final card = _cardFor('Alpha Hackathon');
+      final bookmarkButton = _bookmarkButtonIn(card);
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_border_rounded),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(bookmarkButton);
+      // Exactly one frame; the repository write is still gated, so the flip
+      // can only come from the optimistic update.
+      await tester.pump();
+
+      expect(repository.calls, contains('setBookmark:participation-1:true'));
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_border_rounded),
+        ),
+        findsNothing,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+
+      // Release the gate before the test ends: the write succeeds and the
+      // optimistic flip is kept.
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        repository.calls.where((call) => call.startsWith('setBookmark')).length,
+        1,
+      );
+    },
+  );
+
+  testWidgets(
+    'failed bookmark reverts the optimistic flip and shows a snackbar (PRD §9.8)',
+    (WidgetTester tester) async {
+      final repository = FakeMyCompetitionsRepository(
+        items: _plannedOnly(),
+        throwOnSetBookmark: true,
+      );
+      await _pumpScreen(tester, repository: repository);
+      await tester.pumpAndSettle();
+
+      final card = _cardFor('Alpha Hackathon');
+      final bookmarkButton = _bookmarkButtonIn(card);
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_border_rounded),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(bookmarkButton);
+      // Single frame: the optimistic flip is already visible, while the
+      // zero-latency repository write has not failed yet (no frame elapsed).
+      await tester.pump();
+
+      expect(repository.calls, contains('setBookmark:participation-1:true'));
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+
+      // Once the write fails, the flip is reverted and the snackbar appears.
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not update bookmark. Please try again.'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_border_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: bookmarkButton,
+          matching: find.byIcon(Icons.bookmark_rounded),
+        ),
+        findsNothing,
+      );
+
+      // Let the SnackBar auto-dismiss so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not update bookmark. Please try again.'),
+        findsNothing,
+      );
     },
   );
 
@@ -541,7 +818,10 @@ void main() {
       repository.calls,
       contains('updateStatus:participation-1:completed'),
     );
-    expect(find.text('No competitions yet.'), findsOneWidget);
+    expect(
+      find.text('No competitions found in this category.'),
+      findsOneWidget,
+    );
     expect(
       find.text('Explore competitions to start your journey.'),
       findsOneWidget,
@@ -569,7 +849,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CompetitionCard), findsNothing);
-    expect(find.text('No competitions yet.'), findsOneWidget);
+    expect(
+      find.text('No competitions found in this category.'),
+      findsOneWidget,
+    );
     expect(
       find.text('Explore competitions to start your journey.'),
       findsOneWidget,
@@ -631,9 +914,9 @@ void main() {
           _participation(
             id: 'participation-1',
             competitionId: 'competition-1',
-            name: 'Modality Mystery',
+            title: 'Modality Mystery',
             status: ParticipationStatus.planned,
-            date: DateTime(2026, 11, 5),
+            startDate: DateTime(2026, 11, 5),
           ),
         ],
       ),
@@ -671,35 +954,44 @@ void main() {
     }
   });
 
-  testWidgets(
-    'card without a poster url shows the trophy placeholder inside it',
-    (WidgetTester tester) async {
-      await _pumpScreen(
-        tester,
-        repository: FakeMyCompetitionsRepository(items: _plannedOnly()),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('card placeholder covers null and empty poster urls (PRD §9.3)', (
+    WidgetTester tester,
+  ) async {
+    await _pumpScreen(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: _posterFallbacks()),
+    );
+    await tester.pumpAndSettle();
 
-      final card = _cardFor('Alpha Hackathon');
-      expect(card, findsOneWidget);
+    // `null` (Alpha) and `''` (Beta) must both fall back to the placeholder;
+    // neither may attempt a network image load.
+    for (final title in <String>['Alpha Hackathon', 'Beta Bootcamp']) {
+      final card = _cardFor(title);
+      expect(card, findsOneWidget, reason: 'missing card for $title');
       expect(
         find.descendant(
           of: card,
           matching: find.byIcon(Icons.emoji_events_outlined),
         ),
         findsOneWidget,
+        reason: 'missing trophy placeholder for $title',
       );
+      expect(
+        find.descendant(of: card, matching: find.byType(Image)),
+        findsNothing,
+        reason: 'no image widget may be built for $title',
+      );
+    }
 
-      // Guard against finder ambiguity: once the list is empty, the empty state
-      // renders the same trophy icon, so the card-scoped finder above is the
-      // only reliable one while a card is on screen.
-      await tester.tap(_chipFor('Completed (0)'));
-      await tester.pumpAndSettle();
+    // Guard against finder ambiguity: once the list is empty, the empty state
+    // renders the same trophy icon, so the card-scoped finders above are the
+    // only reliable ones while a card is on screen.
+    await tester.tap(_chipFor('Completed (0)'));
+    await tester.pumpAndSettle();
 
-      expect(find.byType(CompetitionCard), findsNothing);
-      expect(find.byIcon(Icons.emoji_events_outlined), findsOneWidget);
-    },
-  );
+    expect(find.byType(CompetitionCard), findsNothing);
+    expect(find.byIcon(Icons.emoji_events_outlined), findsOneWidget);
+  });
 
   testWidgets('selecting the current status in the sheet is a no-op', (
     WidgetTester tester,
@@ -767,65 +1059,6 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('Alpha Hackathon'), findsOneWidget);
   });
-
-  testWidgets(
-    'bookmark failure shows a snackbar and keeps the icon unchanged',
-    (WidgetTester tester) async {
-      final repository = FakeMyCompetitionsRepository(
-        items: _plannedOnly(),
-        throwOnSetBookmark: true,
-      );
-      await _pumpScreen(tester, repository: repository);
-      await tester.pumpAndSettle();
-
-      final card = _cardFor('Alpha Hackathon');
-      final bookmarkButton = find.descendant(
-        of: card,
-        matching: find.byTooltip('Bookmark'),
-      );
-      expect(bookmarkButton, findsOneWidget);
-      expect(
-        find.descendant(
-          of: card,
-          matching: find.byIcon(Icons.bookmark_border_rounded),
-        ),
-        findsOneWidget,
-      );
-
-      await tester.tap(bookmarkButton);
-      await tester.pumpAndSettle();
-
-      expect(repository.calls, contains('setBookmark:participation-1:true'));
-      expect(
-        find.text('Could not update bookmark. Please try again.'),
-        findsOneWidget,
-      );
-
-      // State unchanged: the icon must not flip on failure.
-      expect(
-        find.descendant(
-          of: card,
-          matching: find.byIcon(Icons.bookmark_border_rounded),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: card,
-          matching: find.byIcon(Icons.bookmark_rounded),
-        ),
-        findsNothing,
-      );
-
-      // Let the SnackBar auto-dismiss so no timer outlives the test.
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Could not update bookmark. Please try again.'),
-        findsNothing,
-      );
-    },
-  );
 
   testWidgets(
     'status failure shows a snackbar and keeps the item in the Planned tab',
@@ -913,7 +1146,10 @@ void main() {
 
       // The still-selected Planned tab is now empty.
       expect(find.byType(CompetitionCard), findsNothing);
-      expect(find.text('No competitions yet.'), findsOneWidget);
+      expect(
+        find.text('No competitions found in this category.'),
+        findsOneWidget,
+      );
       expect(
         find.text('Explore competitions to start your journey.'),
         findsOneWidget,
@@ -940,9 +1176,9 @@ void main() {
           _participation(
             id: 'participation-5',
             competitionId: 'competition-5',
-            name: longName,
+            title: longName,
             status: ParticipationStatus.planned,
-            date: DateTime(2027, 3, 14),
+            startDate: DateTime(2027, 3, 14),
             mode: CompetitionMode.hybrid,
           ),
         ],
@@ -956,5 +1192,59 @@ void main() {
       find.descendant(of: _cardFor(longName), matching: find.text(longName)),
       findsOneWidget,
     );
+  });
+
+  testWidgets('TC-12: small and large phone sizes scroll without overflow', (
+    WidgetTester tester,
+  ) async {
+    const sizes = <(String, Size, double)>[
+      ('small phone 360x640', Size(360, 640), 3),
+      ('large phone 412x915', Size(412, 915), 3),
+    ];
+
+    for (final (label, logicalSize, ratio) in sizes) {
+      tester.view.physicalSize = logicalSize * ratio;
+      tester.view.devicePixelRatio = ratio;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _pumpScreen(
+        tester,
+        repository: FakeMyCompetitionsRepository(items: _manyPlanned()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: '$label: the initial layout must not overflow',
+      );
+      expect(find.text('6 active competitions'), findsOneWidget);
+
+      // Scroll to the end of the list in steps; the clamping physics of the
+      // default platform stop oversized drags at the list boundary.
+      for (var step = 0; step < 6; step++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$label: scrolling step $step must not overflow',
+        );
+      }
+
+      // The bottom structure is intact: the list still renders and the last
+      // card is reachable and fully laid out.
+      expect(find.byType(ListView), findsOneWidget);
+      expect(find.byType(CompetitionCard), findsWidgets);
+      expect(
+        find.descendant(
+          of: _cardFor('Scroll Competition 6'),
+          matching: find.text('Update Status'),
+        ),
+        findsOneWidget,
+        reason: '$label: the last card must be fully rendered after scrolling',
+      );
+    }
   });
 }
