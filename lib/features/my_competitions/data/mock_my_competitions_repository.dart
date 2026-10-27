@@ -1,9 +1,11 @@
 /// TEMPORARY in-memory mock for My Competitions UI development.
 ///
-/// This is NOT an API integration (PRD §14): it exists only so the UI can be
-/// built and demoed before the backend contract is available. Replace it with a
-/// Supabase/API-backed implementation when the backend is ready (see
-/// `myCompetitionsRepositoryProvider` in the presentation layer).
+/// Dummy data mengikuti contoh PRD §12.2 (bukan data aktual); TEMPORARY until
+/// REST integration (PRD §13.3). This is NOT an API integration: it exists
+/// only so the UI can be built and demoed before the backend endpoint contract
+/// is available. Replace it with a Supabase/API-backed implementation when the
+/// backend is ready (see `myCompetitionsRepositoryProvider` in the presentation
+/// layer).
 library;
 
 import '../domain/competition_participation.dart';
@@ -11,13 +13,13 @@ import 'my_competitions_repository.dart';
 
 /// Temporary in-memory implementation of [MyCompetitionsRepository].
 ///
-/// NOT an API integration (PRD §14) — this mock only serves UI development
-/// against a stable contract. Replace with a Supabase/API-backed
-/// implementation once the backend contract is available.
+/// Dummy data mengikuti contoh PRD §12.2 (bukan data aktual); TEMPORARY until
+/// REST integration (PRD §13.3). Replace with a Supabase/API-backed
+/// implementation once the backend endpoint contract is available.
 ///
-/// It seeds exactly one participation per [ParticipationStatus] (so the active
-/// count is 3 and every status tab shows one card) and simulates network
-/// latency so loading states can be exercised.
+/// It seeds the PRD §12.2 example rows plus one added Completed row (so the
+/// active count is 3 and every status tab shows one card) and simulates
+/// network latency so loading states can be exercised.
 class MockMyCompetitionsRepository implements MyCompetitionsRepository {
   /// Creates a mock repository.
   ///
@@ -86,53 +88,65 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
 
   /// Builds a fresh seed map in a stable insertion order.
   ///
-  /// `posterUrl` is intentionally left `null` for every seed so the UI's
-  /// poster-placeholder path is exercised. Dates assume "today" is
-  /// 2026-10-27: planned/preparing/registered are in the future and completed
-  /// is in the past.
+  /// Dummy data mengikuti contoh PRD §12.2 (bukan data aktual); TEMPORARY until
+  /// REST integration (PRD §13.3). `posterUrl` is intentionally `''` for every
+  /// seed so the UI's poster-placeholder path is exercised; `startDate` and
+  /// `endDate` carry the competition execution dates. The added Completed row
+  /// keeps every status tab populated.
   static Map<String, CompetitionParticipation> _buildSeedParticipations() {
     return <String, CompetitionParticipation>{
-      // Planned — future competition; the only bookmarked seed.
+      // Planned.
       'participation-1': CompetitionParticipation(
         id: 'participation-1',
         userId: 'mock-user-1',
         competitionId: 'competition-1',
-        competitionName: 'GEMASTIK XIX 2026',
+        title: 'National UI/UX Design Competition',
         status: ParticipationStatus.planned,
-        date: DateTime(2026, 11, 15),
+        posterUrl: '',
+        startDate: DateTime(2026, 11, 10),
+        endDate: DateTime(2026, 11, 12),
         mode: CompetitionMode.online,
-        isBookmarked: true,
+        isBookmarked: false,
       ),
-      // Preparing — future competition.
+      // Preparing — the bookmarked example row (PRD §12.2).
       'participation-2': CompetitionParticipation(
         id: 'participation-2',
         userId: 'mock-user-1',
         competitionId: 'competition-2',
-        competitionName: 'Telkom University Innovation Challenge',
+        title: 'Software Development Competition',
         status: ParticipationStatus.preparing,
-        date: DateTime(2026, 12, 5),
+        posterUrl: '',
+        startDate: DateTime(2026, 11, 20),
+        endDate: DateTime(2026, 11, 22),
         mode: CompetitionMode.offline,
+        isBookmarked: true,
       ),
-      // Registered — future competition.
+      // Registered.
       'participation-3': CompetitionParticipation(
         id: 'participation-3',
         userId: 'mock-user-1',
         competitionId: 'competition-3',
-        competitionName: 'Indonesia Android Kejar — National Round',
+        title: 'National Innovation Challenge',
         status: ParticipationStatus.registered,
-        date: DateTime(2027, 1, 20),
+        posterUrl: '',
+        startDate: DateTime(2026, 10, 15),
+        endDate: DateTime(2026, 10, 17),
         mode: CompetitionMode.hybrid,
+        isBookmarked: false,
       ),
-      // Completed — past competition. Its `mode` is intentionally `null` so
-      // the card's "mode if available" rendering path is exercised (PRD §7.6
-      // E requires the mode to be shown only when available).
+      // Completed — added on top of the PRD §12.2 example rows so the
+      // Completed tab is populated too.
       'participation-4': CompetitionParticipation(
         id: 'participation-4',
         userId: 'mock-user-1',
         competitionId: 'competition-4',
-        competitionName: 'PKM-KC 2026',
+        title: 'National Data Science Competition',
         status: ParticipationStatus.completed,
-        date: DateTime(2026, 8, 10),
+        posterUrl: '',
+        startDate: DateTime(2026, 9, 5),
+        endDate: DateTime(2026, 9, 7),
+        mode: CompetitionMode.offline,
+        isBookmarked: false,
       ),
     };
   }

@@ -39,7 +39,7 @@ class ActiveCompetitionSummaryCard extends StatelessWidget {
                     activeCompetitionsLabel(activeCount),
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.textOnPrimary,
                     ),
                   ),

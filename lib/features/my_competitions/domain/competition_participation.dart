@@ -30,7 +30,8 @@ extension CompetitionModeX on CompetitionMode {
 
 /// Statuses counted as "active competitions".
 ///
-/// PROVISIONAL (PRD §15 Q5 open) — statuses counted as "active competitions".
+/// PRD v1.0 §7.4: Active = Planned + Preparing + Registered (Completed is
+/// excluded).
 const Set<ParticipationStatus> activeParticipationStatuses = {
   ParticipationStatus.planned,
   ParticipationStatus.preparing,
@@ -39,18 +40,19 @@ const Set<ParticipationStatus> activeParticipationStatuses = {
 
 /// A single competition participation record belonging to the signed-in user.
 ///
-/// Mirrors the "Data Requirements" table of the My Competitions screen (PRD
-/// §10).
+/// Fields follow the participation data requirements of PRD v1.0 §12.1;
+/// [startDate] and [endDate] are the competition execution dates (§9.6).
 class CompetitionParticipation {
   /// Creates a participation record.
   const CompetitionParticipation({
     required this.id,
     required this.userId,
     required this.competitionId,
-    required this.competitionName,
-    this.posterUrl,
+    required this.title,
     required this.status,
-    required this.date,
+    this.posterUrl,
+    this.startDate,
+    this.endDate,
     this.mode,
     this.isBookmarked = false,
   });
@@ -64,21 +66,28 @@ class CompetitionParticipation {
   /// Identifier of the related competition.
   final String competitionId;
 
-  /// Name of the competition, as shown on the card.
-  final String competitionName;
+  /// Title of the competition, as shown on the card (PRD §12.1).
+  final String title;
 
-  /// Competition poster/thumbnail URL; `null` when no poster is available.
+  /// Competition poster/thumbnail URL.
+  ///
+  /// `null` or an empty string means the image is unavailable, so the card
+  /// falls back to its placeholder (PRD §9.3/§14.5).
   final String? posterUrl;
 
   /// Current participation status.
   final ParticipationStatus status;
 
-  /// Competition execution date.
+  /// Competition execution start date.
   ///
-  /// PROVISIONAL (PRD §15 Q6 — display-date rule open): this is the
-  /// competition execution date; whether the card should display the execution
-  /// date or the registration deadline is still to be confirmed.
-  final DateTime date;
+  /// `null` when the date is unavailable; the card then shows a placeholder
+  /// (PRD §9.6).
+  final DateTime? startDate;
+
+  /// Competition execution end date (PRD §12.1).
+  ///
+  /// `null` when no separate end date is available.
+  final DateTime? endDate;
 
   /// Execution mode of the competition; `null` when unknown/not provided.
   final CompetitionMode? mode;
@@ -95,10 +104,11 @@ class CompetitionParticipation {
       id: id,
       userId: userId,
       competitionId: competitionId,
-      competitionName: competitionName,
+      title: title,
       posterUrl: posterUrl,
       status: status ?? this.status,
-      date: date,
+      startDate: startDate,
+      endDate: endDate,
       mode: mode,
       isBookmarked: isBookmarked ?? this.isBookmarked,
     );

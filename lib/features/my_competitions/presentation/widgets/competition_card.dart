@@ -19,8 +19,10 @@ class CompetitionCard extends StatelessWidget {
 
   /// Called when the user taps the bookmark button.
   ///
-  /// PROVISIONAL (PRD §15 Q4 open): direct toggle from this screen is an
-  /// assumption.
+  /// PRD v1.0 §9.8 explicitly allows the change to be stored in local state
+  /// for the initial implementation ("perubahan dapat disimpan pada state
+  /// lokal"); syncing with the API follows once the endpoint exists (PRD v1.0
+  /// §13.2 Update Bookmark).
   final VoidCallback onToggleBookmark;
 
   @override
@@ -62,7 +64,7 @@ class CompetitionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      participation.competitionName,
+                      participation.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -74,7 +76,10 @@ class CompetitionCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     _MetaRow(
                       icon: Icons.calendar_today_rounded,
-                      text: formatCompetitionDate(participation.date),
+                      text: formatCompetitionDateRange(
+                        participation.startDate,
+                        participation.endDate,
+                      ),
                     ),
                     if (mode != null) ...[
                       const SizedBox(height: 4),
@@ -107,7 +112,7 @@ class CompetitionCard extends StatelessWidget {
 }
 
 /// Competition poster with a layout-safe placeholder when the url is missing
-/// or the image fails to load (PRD §7.6.A).
+/// or empty or the image fails to load (PRD §7.6.A, §9.3/§14.5).
 class _Poster extends StatelessWidget {
   const _Poster({required this.posterUrl});
 
@@ -122,7 +127,7 @@ class _Poster extends StatelessWidget {
       child: SizedBox(
         width: 64,
         height: 64,
-        child: url == null
+        child: url == null || url.isEmpty
             ? const _PosterPlaceholder()
             : Image.network(
                 url,

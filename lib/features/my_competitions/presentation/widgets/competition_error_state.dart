@@ -26,7 +26,7 @@ class CompetitionErrorState extends StatelessWidget {
               'Unable to load competitions.',
               style: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ink,
               ),
             ),

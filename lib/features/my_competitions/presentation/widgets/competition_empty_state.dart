@@ -1,10 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Shown when the selected status has no competitions (PRD §12.2).
+/// Shown when the selected status has no competitions.
 ///
-/// Explore stays reachable through the bottom navigation, so no action
-/// button is rendered here.
+/// The primary message adopts the PRD §14.2 example copy verbatim. Explore
+/// stays reachable through the bottom navigation, so no action button is
+/// rendered here.
 class CompetitionEmptyState extends StatelessWidget {
   const CompetitionEmptyState({super.key});
 
@@ -23,10 +24,10 @@ class CompetitionEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'No competitions yet.',
+              'No competitions found in this category.',
               style: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ink,
               ),
             ),

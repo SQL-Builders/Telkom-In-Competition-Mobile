@@ -1,7 +1,7 @@
 /// Pure formatting helpers for the My Competitions presentation layer.
 library;
 
-/// English month abbreviations used by [formatCompetitionDate].
+/// English month abbreviations used by the date formatters below.
 ///
 /// Hand-rolled because the app does not ship the `intl` package.
 const List<String> _monthAbbreviations = [
@@ -20,9 +20,47 @@ const List<String> _monthAbbreviations = [
 ];
 
 /// Formats [date] as a short human-readable date, e.g. `5 Nov 2026`.
-String formatCompetitionDate(DateTime date) {
+///
+/// Returns the `Date TBD` placeholder when [date] is `null` (placeholder copy
+/// per PRD §9.6).
+String formatCompetitionDate(DateTime? date) {
+  if (date == null) {
+    return 'Date TBD';
+  }
   final month = _monthAbbreviations[date.month - 1];
   return '${date.day} $month ${date.year}';
+}
+
+/// Formats the [start]–[end] competition execution dates for display.
+///
+/// PRD §9.6 execution-date display; a range is shown because PRD §12.1
+/// provides both `startDate` and `endDate`:
+/// - [start] is `null` → `Date TBD` (regardless of [end]);
+/// - [end] is `null` or the same calendar day as [start] → single date via
+///   [formatCompetitionDate];
+/// - same month and year → `10 – 12 Nov 2026`;
+/// - same year, different month → `10 Nov – 2 Dec 2026`;
+/// - different years → `10 Nov 2026 – 2 Jan 2027`.
+String formatCompetitionDateRange(DateTime? start, DateTime? end) {
+  if (start == null) {
+    return 'Date TBD';
+  }
+  if (end == null ||
+      (end.year == start.year &&
+          end.month == start.month &&
+          end.day == start.day)) {
+    return formatCompetitionDate(start);
+  }
+  final startMonth = _monthAbbreviations[start.month - 1];
+  final endMonth = _monthAbbreviations[end.month - 1];
+  if (start.year == end.year && start.month == end.month) {
+    return '${start.day} – ${end.day} $startMonth ${start.year}';
+  }
+  if (start.year == end.year) {
+    return '${start.day} $startMonth – ${end.day} $endMonth ${start.year}';
+  }
+  return '${start.day} $startMonth ${start.year} – '
+      '${end.day} $endMonth ${end.year}';
 }
 
 /// Returns the "active competitions" summary label for [count].

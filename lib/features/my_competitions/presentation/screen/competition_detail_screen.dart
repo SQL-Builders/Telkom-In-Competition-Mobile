@@ -1,11 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// TEMPORARY placeholder for the Competition Detail screen (PRD §5.2/§16).
+/// TEMPORARY placeholder for the Competition Detail screen.
 ///
-/// Competition Detail is out of scope for the My Competitions PRD; this
-/// screen only proves the navigation from a competition card and will be
-/// replaced by the dedicated detail screen in a later iteration.
+/// Not covered by PRD v1.0 (no Competition Detail spec); this screen only
+/// proves the navigation from a competition card and will be replaced by the
+/// dedicated detail screen in a later iteration.
 class CompetitionDetailScreen extends StatelessWidget {
   const CompetitionDetailScreen({super.key, required this.competitionId});
 

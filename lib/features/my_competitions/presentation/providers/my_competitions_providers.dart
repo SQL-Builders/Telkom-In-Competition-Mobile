@@ -43,7 +43,7 @@ final participationCountByStatusProvider =
     );
 
 /// Number of competitions considered "active" (see
-/// [activeParticipationStatuses] for the provisional rule).
+/// [activeParticipationStatuses]; PRD v1.0 §7.4).
 final activeParticipationCountProvider = Provider<int>(
   (ref) => activeParticipationStatuses.fold<int>(
     0,
@@ -88,39 +88,56 @@ class MyCompetitionsController
 
   /// Toggles the bookmark flag of the participation with [participationId].
   ///
-  /// Does nothing when the participation is not in the loaded list, and
-  /// ignores repeat taps while a toggle for the same participation is in
-  /// flight. Re-reads the state after the write so interleaved status updates
-  /// are not reverted.
+  /// Optimistic update per PRD v1.0 §9.8: the new state is published
+  /// immediately so the change is visible right away; it is reverted when the
+  /// repository write fails, after which the error is rethrown so the UI can
+  /// show its snackbar. Repeat taps are ignored while a toggle for the same
+  /// participation is in flight (per-id in-flight guard). On success the value
+  /// is merged into the latest state, so interleaved status changes are
+  /// preserved. API sync comes later (PRD v1.0 §13.2 Update Bookmark).
   Future<void> toggleBookmark(String participationId) async {
     if (_pendingBookmarkIds.contains(participationId)) {
-      return;
+      return; // ignore taps while in flight
     }
     final current = state.valueOrNull ?? const <CompetitionParticipation>[];
     final index = current.indexWhere((p) => p.id == participationId);
     if (index == -1) {
       return;
     }
-    final nextBookmarked = !current[index].isBookmarked;
+    final previous = current[index].isBookmarked;
+    final optimistic = !previous;
     _pendingBookmarkIds.add(participationId);
+    _publishBookmark(
+      participationId,
+      optimistic,
+    ); // optimistic: visible immediately (PRD §9.8)
     try {
       await ref
           .read(myCompetitionsRepositoryProvider)
-          .setBookmark(participationId, nextBookmarked);
-      // Re-read post-await: interleaved status updates must not be reverted.
-      final latest = state.valueOrNull ?? current;
-      state = AsyncData(
-        List<CompetitionParticipation>.unmodifiable([
-          for (final p in latest)
-            if (p.id == participationId)
-              p.copyWith(isBookmarked: nextBookmarked)
-            else
-              p,
-        ]),
-      );
+          .setBookmark(participationId, optimistic);
+      _publishBookmark(participationId, optimistic); // merge into latest state
+    } catch (_) {
+      _publishBookmark(participationId, previous); // revert on failure
+      rethrow; // UI shows the error snackbar
     } finally {
       _pendingBookmarkIds.remove(participationId);
     }
+  }
+
+  /// Publishes [value] as the bookmark flag of the participation with
+  /// [participationId] in the latest state, leaving all other entries (and
+  /// their possibly interleaved updates) untouched.
+  void _publishBookmark(String participationId, bool value) {
+    final latest = state.valueOrNull;
+    if (latest == null) {
+      return;
+    }
+    state = AsyncData(
+      List<CompetitionParticipation>.unmodifiable([
+        for (final p in latest)
+          if (p.id == participationId) p.copyWith(isBookmarked: value) else p,
+      ]),
+    );
   }
 
   /// Re-fetches the participations, showing a loading state while in flight.

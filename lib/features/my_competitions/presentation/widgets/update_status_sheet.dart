@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 
 /// Bottom sheet listing every selectable participation status.
 ///
-/// PROVISIONAL: whether Update Status opens a dialog, bottom sheet, or page
-/// is still open in the My Competitions PRD (PRD §15 Q1/Q3/Q7); this sheet
-/// will be aligned with the future Update Competition Status PRD.
+/// PROVISIONAL: PRD v1.0 leaves open whether Update Status opens a dialog,
+/// bottom sheet, or page (§20 Q5) and which status transitions are allowed
+/// (§20 Q6); this sheet will be aligned with the future Update Competition
+/// Status PRD once those rules are confirmed (PRD §9.9).
 class UpdateStatusSheet extends StatelessWidget {
   const UpdateStatusSheet({super.key, required this.currentStatus});
 
