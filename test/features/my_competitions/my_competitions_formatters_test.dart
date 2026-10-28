@@ -200,4 +200,85 @@ void main() {
       expect(activeCompetitionsLabel(1234), '1234 active competitions');
     });
   });
+
+  group('formatTimeRemaining', () {
+    test('returns the no-deadline placeholder when the deadline is null', () {
+      expect(
+        formatTimeRemaining(null, now: DateTime.utc(2026, 10, 28, 12)),
+        'No deadline provided',
+      );
+    });
+
+    test('returns the closed copy when the deadline is in the past', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2026, 10, 28, 9),
+          now: DateTime.utc(2026, 10, 28, 12),
+        ),
+        'Registration closed',
+      );
+    });
+
+    test('returns the closed copy when the deadline equals now exactly', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2026, 10, 28, 12),
+          now: DateTime.utc(2026, 10, 28, 12),
+        ),
+        'Registration closed',
+        reason: 'isAfter is strict, so an equal instant is not yet open',
+      );
+    });
+
+    test('returns the same-day copy when the deadline is later today', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2026, 10, 28, 23, 59),
+          now: DateTime.utc(2026, 10, 28, 12),
+        ),
+        'Closes today',
+      );
+    });
+
+    test('counts calendar days instead of 24-hour windows', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2026, 10, 29, 1),
+          now: DateTime.utc(2026, 10, 28, 23),
+        ),
+        '1 day left',
+        reason: 'the next calendar day is one day away even under 24 hours',
+      );
+    });
+
+    test('returns the singular copy for the next calendar day', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2026, 10, 29, 12),
+          now: DateTime.utc(2026, 10, 28, 12),
+        ),
+        '1 day left',
+      );
+    });
+
+    test('returns the plural copy for a deadline 18 calendar days ahead', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2026, 11, 15, 12),
+          now: DateTime.utc(2026, 10, 28, 12),
+        ),
+        '18 days left',
+      );
+    });
+
+    test('counts across a month and year boundary', () {
+      expect(
+        formatTimeRemaining(
+          DateTime.utc(2027, 1, 5, 12),
+          now: DateTime.utc(2026, 10, 28, 12),
+        ),
+        '69 days left',
+      );
+    });
+  });
 }

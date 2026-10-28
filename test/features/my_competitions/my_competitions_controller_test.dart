@@ -15,6 +15,14 @@ import 'package:app/features/my_competitions/presentation/providers/my_competiti
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The en dash (U+2013) used in the seeded team-size strings, e.g.
+/// `2–3 members`.
+const String _enDash = '\u2013';
+
+/// The bullet (U+2022) used between the seeded prize placements, e.g.
+/// `1st place ... • 2nd place ...`.
+const String _bullet = '\u2022';
+
 void main() {
   group('MockMyCompetitionsRepository', () {
     test('returns four seeds, exactly one per status', () async {
@@ -81,6 +89,68 @@ void main() {
         DateTime(2026, 10, 17),
         DateTime(2026, 9, 7),
       ]);
+    });
+
+    test('seeds the Competition Detail fields of every row', () async {
+      final participations = await MockMyCompetitionsRepository(
+        latency: Duration.zero,
+        mutationLatency: Duration.zero,
+      ).fetchParticipations();
+
+      // Every seed is organized by the same university and leaves the
+      // explicit registration status unset, so it is derived from a deadline.
+      for (final participation in participations) {
+        expect(
+          participation.organizer,
+          'Telkom University',
+          reason: '${participation.id} must carry its organizer',
+        );
+        expect(
+          participation.registrationStatus,
+          isNull,
+          reason: '${participation.id} must derive the status from a deadline',
+        );
+      }
+
+      final planned = participations[0];
+      expect(
+        planned.description,
+        'Dummy competition data for prototype demonstration.',
+      );
+      expect(planned.teamSize, '2${_enDash}3 members');
+      expect(planned.prizePool, isNull);
+      expect(planned.level, CompetitionLevel.national);
+      expect(planned.level?.label, 'National');
+      expect(planned.format, CompetitionFormat.team);
+      expect(planned.format?.label, 'Team');
+      expect(planned.registrationDeadline, DateTime(2026, 3, 28));
+
+      final preparing = participations[1];
+      expect(preparing.description, planned.description);
+      expect(preparing.teamSize, '3${_enDash}5 members');
+      expect(preparing.level, CompetitionLevel.national);
+      expect(preparing.format, CompetitionFormat.team);
+      expect(preparing.prizePool, 'IDR 10,000,000');
+      expect(
+        preparing.prizeDescription,
+        '1st place IDR 5,000,000 $_bullet 2nd place IDR 3,000,000 '
+        '$_bullet 3rd place IDR 2,000,000',
+      );
+      expect(preparing.registrationDeadline, DateTime(2026, 11, 15));
+
+      final registered = participations[2];
+      expect(registered.level, CompetitionLevel.international);
+      expect(registered.level?.label, 'International');
+      expect(registered.format, CompetitionFormat.individual);
+      expect(registered.format?.label, 'Individual');
+      expect(registered.teamSize, isNull);
+      expect(registered.prizePool, 'IDR 25,000,000');
+      expect(registered.registrationDeadline, DateTime(2026, 9, 30));
+
+      final completed = participations[3];
+      expect(completed.description, isNull);
+      expect(completed.teamSize, '2 members');
+      expect(completed.registrationDeadline, DateTime(2026, 8, 10));
     });
 
     test('exactly three of the four seeds count as active', () async {
@@ -1016,6 +1086,138 @@ void main() {
       },
     );
   });
+
+  group('competition detail enums', () {
+    test('labels every CompetitionLevel', () {
+      expect(
+        CompetitionLevel.values.map((level) => level.label).toList(),
+        <String>['Regional', 'National', 'International'],
+      );
+    });
+
+    test('labels every CompetitionFormat', () {
+      expect(
+        CompetitionFormat.values.map((format) => format.label).toList(),
+        <String>['Individual', 'Team'],
+      );
+    });
+
+    test('labels every RegistrationStatus', () {
+      expect(
+        RegistrationStatus.values.map((status) => status.label).toList(),
+        <String>['Open', 'Closed'],
+      );
+    });
+  });
+
+  group('CompetitionParticipation.registrationStatusAt', () {
+    final now = DateTime(2026, 10, 28, 12);
+
+    test('returns the explicit open status despite a past deadline', () {
+      final participation = _participationWith(
+        registrationStatus: RegistrationStatus.open,
+        registrationDeadline: DateTime(2026, 1, 1),
+      );
+
+      expect(participation.registrationStatusAt(now), RegistrationStatus.open);
+    });
+
+    test('returns the explicit closed status despite a future deadline', () {
+      final participation = _participationWith(
+        registrationStatus: RegistrationStatus.closed,
+        registrationDeadline: DateTime(2027, 1, 1),
+      );
+
+      expect(
+        participation.registrationStatusAt(now),
+        RegistrationStatus.closed,
+      );
+    });
+
+    test('derives open from a deadline still in the future', () {
+      final participation = _participationWith(
+        registrationDeadline: DateTime(2026, 10, 29),
+      );
+
+      expect(participation.registrationStatusAt(now), RegistrationStatus.open);
+    });
+
+    test('derives closed from a deadline in the past', () {
+      final participation = _participationWith(
+        registrationDeadline: DateTime(2026, 10, 27),
+      );
+
+      expect(
+        participation.registrationStatusAt(now),
+        RegistrationStatus.closed,
+      );
+    });
+
+    test('treats a deadline equal to now as closed', () {
+      final participation = _participationWith(registrationDeadline: now);
+
+      expect(
+        participation.registrationStatusAt(now),
+        RegistrationStatus.closed,
+        reason: 'isAfter is strict, so an equal instant is not yet open',
+      );
+    });
+
+    test('derives closed when there is no status and no deadline', () {
+      final participation = _participationWith();
+
+      expect(
+        participation.registrationStatusAt(now),
+        RegistrationStatus.closed,
+      );
+    });
+  });
+
+  group('MyCompetitionsController detail field preservation', () {
+    test(
+      'keeps every detail field when the status of participation-2 changes',
+      () async {
+        final fake = _FakeMyCompetitionsRepository();
+        final container = _createContainer(fake);
+        await container.read(myCompetitionsControllerProvider.future);
+
+        await container
+            .read(myCompetitionsControllerProvider.notifier)
+            .updateStatus('participation-2', ParticipationStatus.completed);
+
+        final updated = container
+            .read(myCompetitionsControllerProvider)
+            .requireValue
+            .firstWhere((p) => p.id == 'participation-2');
+
+        expect(updated.status, ParticipationStatus.completed);
+        expect(updated.isBookmarked, isTrue);
+        _expectDetailFieldsPreserved(updated);
+      },
+    );
+
+    test(
+      'keeps every detail field when the bookmark of participation-2 toggles',
+      () async {
+        final fake = _FakeMyCompetitionsRepository();
+        final container = _createContainer(fake);
+        await container.read(myCompetitionsControllerProvider.future);
+
+        await container
+            .read(myCompetitionsControllerProvider.notifier)
+            .toggleBookmark('participation-2');
+
+        final toggled = container
+            .read(myCompetitionsControllerProvider)
+            .requireValue
+            .firstWhere((p) => p.id == 'participation-2');
+
+        expect(toggled.isBookmarked, isFalse);
+        expect(toggled.status, ParticipationStatus.preparing);
+        _expectDetailFieldsPreserved(toggled);
+      },
+    );
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1036,7 +1238,9 @@ ProviderContainer _createContainer(MyCompetitionsRepository repository) {
 
 /// Mirrors the shipped mock's seed data (PRD v1.0 §12.2): four participations,
 /// one per status, ids `participation-1`..`participation-4`, every `posterUrl`
-/// `''` and only `participation-2` bookmarked.
+/// `''` and only `participation-2` bookmarked. The Competition Detail fields
+/// (description, organizer, team size, prizes, registration deadline, format
+/// and level) mirror the temporary mock in the data layer.
 List<CompetitionParticipation> _seedParticipations() {
   return <CompetitionParticipation>[
     CompetitionParticipation(
@@ -1049,6 +1253,12 @@ List<CompetitionParticipation> _seedParticipations() {
       startDate: DateTime(2026, 11, 10),
       endDate: DateTime(2026, 11, 12),
       mode: CompetitionMode.online,
+      description: 'Dummy competition data for prototype demonstration.',
+      organizer: 'Telkom University',
+      teamSize: '2${_enDash}3 members',
+      registrationDeadline: DateTime(2026, 3, 28),
+      format: CompetitionFormat.team,
+      level: CompetitionLevel.national,
     ),
     CompetitionParticipation(
       id: 'participation-2',
@@ -1060,6 +1270,16 @@ List<CompetitionParticipation> _seedParticipations() {
       startDate: DateTime(2026, 11, 20),
       endDate: DateTime(2026, 11, 22),
       mode: CompetitionMode.offline,
+      description: 'Dummy competition data for prototype demonstration.',
+      organizer: 'Telkom University',
+      teamSize: '3${_enDash}5 members',
+      prizePool: 'IDR 10,000,000',
+      prizeDescription:
+          '1st place IDR 5,000,000 $_bullet 2nd place IDR 3,000,000 '
+          '$_bullet 3rd place IDR 2,000,000',
+      registrationDeadline: DateTime(2026, 11, 15),
+      format: CompetitionFormat.team,
+      level: CompetitionLevel.national,
       isBookmarked: true,
     ),
     CompetitionParticipation(
@@ -1072,6 +1292,15 @@ List<CompetitionParticipation> _seedParticipations() {
       startDate: DateTime(2026, 10, 15),
       endDate: DateTime(2026, 10, 17),
       mode: CompetitionMode.hybrid,
+      description: 'Dummy competition data for prototype demonstration.',
+      organizer: 'Telkom University',
+      prizePool: 'IDR 25,000,000',
+      prizeDescription:
+          '1st place IDR 15,000,000 $_bullet 2nd place IDR 6,000,000 '
+          '$_bullet 3rd place IDR 4,000,000',
+      registrationDeadline: DateTime(2026, 9, 30),
+      format: CompetitionFormat.individual,
+      level: CompetitionLevel.international,
     ),
     CompetitionParticipation(
       id: 'participation-4',
@@ -1083,8 +1312,51 @@ List<CompetitionParticipation> _seedParticipations() {
       startDate: DateTime(2026, 9, 5),
       endDate: DateTime(2026, 9, 7),
       mode: CompetitionMode.offline,
+      organizer: 'Telkom University',
+      teamSize: '2 members',
+      registrationDeadline: DateTime(2026, 8, 10),
+      format: CompetitionFormat.team,
+      level: CompetitionLevel.national,
     ),
   ];
+}
+
+/// A minimal participation for the registration-status derivation tests: only
+/// the two registration fields are configurable, everything else is a stub.
+CompetitionParticipation _participationWith({
+  RegistrationStatus? registrationStatus,
+  DateTime? registrationDeadline,
+}) {
+  return CompetitionParticipation(
+    id: 'participation-x',
+    userId: 'mock-user-1',
+    competitionId: 'competition-x',
+    title: 'Test Competition',
+    status: ParticipationStatus.planned,
+    registrationStatus: registrationStatus,
+    registrationDeadline: registrationDeadline,
+  );
+}
+
+/// Asserts that every Competition Detail field of the seeded
+/// `participation-2` row survived the mutation that produced [participation].
+void _expectDetailFieldsPreserved(CompetitionParticipation participation) {
+  expect(
+    participation.description,
+    'Dummy competition data for prototype demonstration.',
+  );
+  expect(participation.organizer, 'Telkom University');
+  expect(participation.teamSize, '3${_enDash}5 members');
+  expect(participation.prizePool, 'IDR 10,000,000');
+  expect(
+    participation.prizeDescription,
+    '1st place IDR 5,000,000 $_bullet 2nd place IDR 3,000,000 '
+    '$_bullet 3rd place IDR 2,000,000',
+  );
+  expect(participation.registrationDeadline, DateTime(2026, 11, 15));
+  expect(participation.format, CompetitionFormat.team);
+  expect(participation.level, CompetitionLevel.national);
+  expect(participation.registrationStatus, isNull);
 }
 
 /// Thrown by [_FakeMyCompetitionsRepository] to exercise the failure paths.

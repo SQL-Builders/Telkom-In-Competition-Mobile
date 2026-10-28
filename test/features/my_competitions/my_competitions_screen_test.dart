@@ -359,6 +359,7 @@ GoRouter _testRouter() {
       ),
       GoRoute(
         path: '/my-competitions/:competitionId',
+        parentNavigatorKey: rootKey,
         builder: (BuildContext context, GoRouterState state) =>
             CompetitionDetailScreen(
               competitionId: state.pathParameters['competitionId']!,
@@ -1155,8 +1156,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CompetitionDetailScreen), findsOneWidget);
-    expect(find.widgetWithText(AppBar, 'Competition Detail'), findsOneWidget);
-    expect(find.text('Competition ID: competition-1'), findsOneWidget);
+    // The title renders in the gradient header and as the organizer section
+    // heading; the fixture seeds no organizer, so no "Organized by" line.
+    expect(find.text('Alpha Hackathon'), findsNWidgets(2));
+    expect(find.text('Manage Status'), findsOneWidget);
   });
 
   testWidgets('card without a mode renders no mode icon row (mode null)', (
