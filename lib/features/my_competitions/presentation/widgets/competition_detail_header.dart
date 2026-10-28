@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 /// Gradient header of the Competition Detail screen (spec §5).
 ///
 /// The red gradient covers the status-bar area because the header owns the
-/// top safe-area inset itself; the content sits below it. The two translucent
-/// white circles are purely decorative and ignored by hit testing, and the
-/// title wraps over multiple lines instead of overflowing (spec §15).
+/// top safe-area inset itself; the content sits below it. The action row
+/// holds the back button, the centered application name, and the bookmark
+/// button. The two translucent white circles are purely decorative and
+/// ignored by hit testing, and the title wraps over multiple lines instead of
+/// overflowing (spec §15).
 class CompetitionDetailHeader extends StatelessWidget {
   const CompetitionDetailHeader({
     super.key,
@@ -82,7 +84,23 @@ class CompetitionDetailHeader extends StatelessWidget {
                           onTap: onBack,
                         ),
                       ),
-                      const Spacer(),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            'Telkom-In-Competition',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textOnPrimary.withValues(
+                                alpha: 0.9,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       Semantics(
                         button: true,
                         label: isBookmarked

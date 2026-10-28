@@ -1,6 +1,9 @@
 /// Domain models for the My Competitions feature.
 library;
 
+import 'competition_timeline_item.dart';
+import 'team_preview.dart';
+
 /// Participation status of a competition a user is tracking.
 enum ParticipationStatus { planned, preparing, registered, completed }
 
@@ -109,6 +112,20 @@ class CompetitionParticipation {
     this.format,
     this.level,
     this.registrationStatus,
+    this.organizerLogoUrl,
+    this.organizerDescription,
+    this.finalSubmissionDate,
+    this.competitionDate,
+    this.registrationFee,
+    this.registrationMethod,
+    this.registrationUrl,
+    this.theme,
+    this.objectives = const [],
+    this.fields = const [],
+    this.deliverables = const [],
+    this.eligibility = const [],
+    this.timeline = const [],
+    this.teamPreviews = const [],
     this.isBookmarked = false,
   });
 
@@ -194,6 +211,60 @@ class CompetitionParticipation {
   /// from [registrationDeadline] via [registrationStatusAt].
   final RegistrationStatus? registrationStatus;
 
+  /// Organizer logo URL; `null` or an empty string shows the placeholder on
+  /// the Organizer card (§17).
+  final String? organizerLogoUrl;
+
+  /// Description of the competition organizer shown on the Organizer card;
+  /// `null` falls back to copy applied by the UI (§17).
+  final String? organizerDescription;
+
+  /// Final submission date; `null` renders 'Date TBD' (§10).
+  final DateTime? finalSubmissionDate;
+
+  /// Competition date; `null` renders 'Date TBD' (§10).
+  final DateTime? competitionDate;
+
+  /// Registration fee shown on the Registration Information section, e.g.
+  /// 'Free'; `null` when no fee information is available (§18).
+  final String? registrationFee;
+
+  /// Official registration method shown on the Registration Information
+  /// section; `null` when unavailable (§18).
+  final String? registrationMethod;
+
+  /// Official registration link; `null` means the UI never opens it
+  /// (display-only).
+  final String? registrationUrl;
+
+  /// Theme / challenge of the competition shown in the About section; `null`
+  /// when unavailable (§11).
+  final String? theme;
+
+  /// Bullet list of objectives shown in the About section; empty hides the
+  /// list (§11).
+  final List<String> objectives;
+
+  /// Bullet list of competition fields shown in the About section; empty
+  /// hides the list (§11). Named `fields` per the spec (§20).
+  final List<String> fields;
+
+  /// Bullet list of deliverables shown in the About section; empty hides the
+  /// list (§11).
+  final List<String> deliverables;
+
+  /// Eligibility and requirements list shown on the detail screen; empty
+  /// hides the section (§12).
+  final List<String> eligibility;
+
+  /// Important timeline entries shown on the detail screen; empty hides the
+  /// section (§13).
+  final List<CompetitionTimelineItem> timeline;
+
+  /// Recruiting team previews shown in the Find Your Team section; empty
+  /// hides the section (§14).
+  final List<TeamPreview> teamPreviews;
+
   /// Whether the user bookmarked this competition.
   final bool isBookmarked;
 
@@ -223,6 +294,20 @@ class CompetitionParticipation {
       format: format,
       level: level,
       registrationStatus: registrationStatus,
+      organizerLogoUrl: organizerLogoUrl,
+      organizerDescription: organizerDescription,
+      finalSubmissionDate: finalSubmissionDate,
+      competitionDate: competitionDate,
+      registrationFee: registrationFee,
+      registrationMethod: registrationMethod,
+      registrationUrl: registrationUrl,
+      theme: theme,
+      objectives: objectives,
+      fields: fields,
+      deliverables: deliverables,
+      eligibility: eligibility,
+      timeline: timeline,
+      teamPreviews: teamPreviews,
       isBookmarked: isBookmarked ?? this.isBookmarked,
     );
   }

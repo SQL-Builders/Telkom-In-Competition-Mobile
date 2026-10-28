@@ -1,20 +1,29 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/my_competitions/presentation/widgets/about_competition_section.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_bottom_actions.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_date_rows.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_detail_header.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_details_grid.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_metadata_chips.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_organizer_section.dart';
-import 'package:app/features/my_competitions/presentation/widgets/competition_poster.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_timeline.dart';
+import 'package:app/features/my_competitions/presentation/widgets/deadline_reminder_card.dart';
+import 'package:app/features/my_competitions/presentation/widgets/eligibility_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/find_your_team_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/organizer_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/prize_pool_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/registration_deadline_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/registration_information_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/saved_competitions_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Full-screen Competition Detail view for one participation (spec §4-§15).
+/// Full-screen Competition Detail view for one participation
+/// (spec §4-§19 of the detail v2 spec).
 ///
 /// Pushed above the shell so the bottom action area is not covered by the
 /// bottom navigation (spec §13). The screen resolves its participation from
@@ -56,6 +65,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
         }
 
         final description = participation.description;
+        final messenger = ScaffoldMessenger.of(context);
         final registrationStatus = participation.registrationStatusAt(
           DateTime.now(),
         );
@@ -77,7 +87,6 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         ? context.pop()
                         : context.go('/my-competitions'),
                     onBookmarkToggle: () async {
-                      final messenger = ScaffoldMessenger.of(context);
                       try {
                         await ref
                             .read(myCompetitionsControllerProvider.notifier)
@@ -95,16 +104,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
                     },
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: CompetitionPoster(
-                      posterUrl: participation.posterUrl,
-                      width: double.infinity,
-                      height: 160,
-                      borderRadius: 18,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -145,6 +145,70 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         RegistrationDeadlineSection(
                           deadline: participation.registrationDeadline,
                         ),
+                        const SizedBox(height: 20),
+                        CompetitionDateRows(
+                          finalSubmissionDate:
+                              participation.finalSubmissionDate,
+                          competitionDate: participation.competitionDate,
+                        ),
+                        const SizedBox(height: 20),
+                        AboutCompetitionSection(
+                          description: description,
+                          theme: participation.theme,
+                          objectives: participation.objectives,
+                          fields: participation.fields,
+                          deliverables: participation.deliverables,
+                        ),
+                        const SizedBox(height: 20),
+                        EligibilitySection(
+                          eligibility: participation.eligibility,
+                        ),
+                        const SizedBox(height: 20),
+                        CompetitionTimeline(timeline: participation.timeline),
+                        const SizedBox(height: 20),
+                        FindYourTeamSection(
+                          teams: participation.teamPreviews,
+                          onActionTap: () => messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Find Your Team is not available yet.',
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        DeadlineReminderCard(
+                          onTap: () => messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Reminder feature is not active yet.',
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SavedCompetitionsButton(
+                          onTap: () => messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Saved Competitions is not available yet.',
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        OrganizerCard(
+                          organizerName: participation.organizer,
+                          organizerLogoUrl: participation.organizerLogoUrl,
+                          organizerDescription:
+                              participation.organizerDescription,
+                        ),
+                        const SizedBox(height: 20),
+                        RegistrationInformationSection(
+                          registrationFee: participation.registrationFee,
+                          registrationMethod: participation.registrationMethod,
+                          registrationUrl: participation.registrationUrl,
+                        ),
                       ],
                     ),
                   ),
@@ -155,7 +219,6 @@ class CompetitionDetailScreen extends ConsumerWidget {
           bottomNavigationBar: CompetitionBottomActions(
             registrationStatus: registrationStatus,
             onManageStatus: () async {
-              final messenger = ScaffoldMessenger.of(context);
               final updatedStatus = await context.push<ParticipationStatus>(
                 '/my-competitions/${Uri.encodeComponent(participation.competitionId)}/update-status',
                 extra: participation,

@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 /// Total prize pool card of the Competition Detail screen (spec §6.5).
 ///
 /// Only values provided by the data are rendered; unannounced prize details
-/// fall back to explicit placeholder copy so no amount is ever invented.
+/// fall back to explicit placeholder copy so no amount is ever invented. The
+/// card is highlighted with a thin pink accent border (spec §8).
 class PrizePoolCard extends StatelessWidget {
   const PrizePoolCard({super.key, this.prizePool, this.prizeDescription});
 
@@ -20,7 +21,7 @@ class PrizePoolCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
       ),
       padding: const EdgeInsets.all(16),
       child: Row(

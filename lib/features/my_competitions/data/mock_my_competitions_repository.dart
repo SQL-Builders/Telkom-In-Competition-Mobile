@@ -9,6 +9,8 @@
 library;
 
 import '../domain/competition_participation.dart';
+import '../domain/competition_timeline_item.dart';
+import '../domain/team_preview.dart';
 import 'my_competitions_repository.dart';
 
 /// Temporary in-memory implementation of [MyCompetitionsRepository].
@@ -97,7 +99,10 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
   /// keeps every status tab populated. `category`/`year` were added so the
   /// Update Status information card has data to display. The detail fields
   /// (description, organizer, team/prize/registration metadata) were added so
-  /// the Competition Detail screen has realistic dummy data.
+  /// the Competition Detail screen has realistic dummy data. The detail-v2
+  /// fields (dates, fees, about/eligibility/timeline/team previews) were added
+  /// so the Competition Detail v2 sections have data (dummy data — prototype
+  /// only).
   static Map<String, CompetitionParticipation> _buildSeedParticipations() {
     return <String, CompetitionParticipation>{
       // Planned.
@@ -119,6 +124,66 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         registrationDeadline: DateTime(2026, 3, 28),
         format: CompetitionFormat.team,
         level: CompetitionLevel.national,
+        finalSubmissionDate: DateTime(2026, 4, 18),
+        competitionDate: DateTime(2026, 4, 25),
+        registrationFee: 'Free',
+        theme: 'Inclusive digital competition experiences',
+        objectives: [
+          'Understand a defined user problem.',
+          'Create an accessible mobile experience.',
+        ],
+        fields: ['Product design.', 'User research.', 'Interaction design.'],
+        deliverables: [
+          'Research summary.',
+          'Interactive prototype.',
+          'Presentation deck.',
+        ],
+        eligibility: [
+          'Active university student in Indonesia.',
+          'Team of 2–3 participants.',
+          'Original, unpublished concept.',
+        ],
+        timeline: [
+          CompetitionTimelineItem(
+            title: 'Registration Opens',
+            date: DateTime(2026, 3, 1),
+          ),
+          CompetitionTimelineItem(
+            title: 'Registration Closes',
+            date: DateTime(2026, 3, 28),
+          ),
+          CompetitionTimelineItem(
+            title: 'Technical Briefing',
+            date: DateTime(2026, 4, 2),
+          ),
+          CompetitionTimelineItem(
+            title: 'Final Presentation',
+            date: DateTime(2026, 4, 25),
+          ),
+        ],
+        teamPreviews: [
+          TeamPreview(
+            name: 'Team Aurora',
+            leaderName: 'Nadia A.',
+            description:
+                'A simpler mobile journey for discovering student '
+                'competitions.',
+            skills: ['Flutter', 'User Research'],
+            memberCount: 2,
+            maxMembers: 3,
+            needs: 'Flutter Developer',
+          ),
+          TeamPreview(
+            name: 'Nexus Studio',
+            leaderName: 'Raka P.',
+            description:
+                'An accessible dashboard for first-time competition '
+                'participants.',
+            skills: ['UI Design', 'Presentation'],
+            memberCount: 3,
+            maxMembers: 3,
+          ),
+        ],
         isBookmarked: false,
       ),
       // Preparing — the bookmarked example row (PRD §12.2).
@@ -144,6 +209,30 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         registrationDeadline: DateTime(2026, 11, 15),
         format: CompetitionFormat.team,
         level: CompetitionLevel.national,
+        finalSubmissionDate: DateTime(2026, 11, 10),
+        competitionDate: DateTime(2026, 11, 20),
+        registrationFee: 'IDR 150,000',
+        objectives: ['Deliver a working software product.'],
+        deliverables: ['Source code.', 'Demo video.'],
+        eligibility: ['Team of 3–5 participants.'],
+        timeline: [
+          CompetitionTimelineItem(
+            title: 'Registration Opens',
+            date: DateTime(2026, 9, 1),
+          ),
+          CompetitionTimelineItem(
+            title: 'Registration Closes',
+            date: DateTime(2026, 11, 15),
+          ),
+          CompetitionTimelineItem(
+            title: 'Technical Briefing',
+            date: DateTime(2026, 11, 18),
+          ),
+          CompetitionTimelineItem(
+            title: 'Final Presentation',
+            date: DateTime(2026, 11, 20),
+          ),
+        ],
         isBookmarked: true,
       ),
       // Registered.
@@ -168,6 +257,23 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         registrationDeadline: DateTime(2026, 9, 30),
         format: CompetitionFormat.individual,
         level: CompetitionLevel.international,
+        finalSubmissionDate: DateTime(2026, 9, 20),
+        competitionDate: DateTime(2026, 10, 15),
+        registrationFee: 'Free',
+        registrationMethod: 'University nomination',
+        theme: 'Sustainable innovation',
+        fields: ['Engineering.', 'Business.'],
+        eligibility: ['Open to all undergraduate students.'],
+        timeline: [
+          CompetitionTimelineItem(
+            title: 'Registration Closes',
+            date: DateTime(2026, 9, 30),
+          ),
+          CompetitionTimelineItem(
+            title: 'Final Presentation',
+            date: DateTime(2026, 10, 15),
+          ),
+        ],
         isBookmarked: false,
       ),
       // Completed — added on top of the PRD §12.2 example rows so the
@@ -189,6 +295,10 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         registrationDeadline: DateTime(2026, 8, 10),
         format: CompetitionFormat.team,
         level: CompetitionLevel.national,
+        finalSubmissionDate: DateTime(2026, 8, 1),
+        competitionDate: DateTime(2026, 9, 5),
+        registrationFee: 'Free',
+        fields: ['Data science.'],
         isBookmarked: false,
       ),
     };
