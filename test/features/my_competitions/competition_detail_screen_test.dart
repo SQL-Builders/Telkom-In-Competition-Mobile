@@ -362,6 +362,26 @@ Future<void> _dismissSnackBar(WidgetTester tester) async {
   expect(find.byType(SnackBar), findsNothing);
 }
 
+/// The v3 section dividers of the detail screen, in tree order.
+///
+/// The date-rows card renders its own internal divider; it is excluded so the
+/// count reflects only the dividers between detail sections.
+List<Element> _sectionDividers(WidgetTester tester) {
+  return tester
+      .elementList(
+        find.descendant(
+          of: find.byType(CompetitionDetailScreen),
+          matching: find.byType(Divider),
+        ),
+      )
+      .where(
+        (element) =>
+            element.findAncestorWidgetOfExactType<CompetitionDateRows>() ==
+            null,
+      )
+      .toList();
+}
+
 void main() {
   testWidgets('loading state shows a spinner, then the detail content', (
     WidgetTester tester,
@@ -1157,7 +1177,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: section, matching: find.text('Theme / Challenge')),
+        find.descendant(of: section, matching: find.text('Theme / challenge')),
         findsOneWidget,
       );
       expect(
@@ -1167,7 +1187,7 @@ void main() {
       for (final heading in <String>[
         'Objectives',
         'Fields',
-        'Required Deliverables',
+        'Required deliverables',
       ]) {
         expect(
           find.descendant(of: section, matching: find.text(heading)),
@@ -1175,15 +1195,32 @@ void main() {
           reason: 'missing about heading "$heading"',
         );
       }
+      // v3: the small red-dot indicator was removed; every list item is an
+      // indented plain Text row (no leading icon or marker widget).
+      final sectionRect = tester.getRect(section);
       for (final item in <String>[
         'Understand a defined user problem.',
         'Product design.',
         'Research summary.',
       ]) {
+        final itemFinder = find.descendant(
+          of: section,
+          matching: find.text(item),
+        );
         expect(
-          find.descendant(of: section, matching: find.text(item)),
+          itemFinder,
           findsOneWidget,
           reason: 'missing about list item "$item"',
+        );
+        expect(
+          tester.widget<Text>(itemFinder).data,
+          item,
+          reason: 'about list item "$item" must be plain Text',
+        );
+        expect(
+          tester.getTopLeft(itemFinder).dx,
+          closeTo(sectionRect.left + 16, 0.01),
+          reason: 'about list item "$item" must be indented by 16px',
         );
       }
 
@@ -1232,7 +1269,7 @@ void main() {
         reason: 'missing eligibility requirement "$requirement"',
       );
     }
-    expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.check_circle_outline_rounded), findsNWidgets(2));
 
     // Empty list -> explicit placeholder copy, no check icons.
     await _pumpDetail(
@@ -1248,7 +1285,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(Icons.check_circle_outline_rounded), findsNothing);
   });
 
   testWidgets('timeline sorts ascending with undated entries last', (
@@ -1294,10 +1331,11 @@ void main() {
     expect(
       registrationY,
       lessThan(finalY),
-      reason: '1 Mar 2026 must render above 25 Apr 2026',
+      reason: '1 March 2026 must render above 25 April 2026',
     );
     expect(finalY, lessThan(undatedY), reason: 'undated entries render last');
-    expect(find.text('1 Mar 2026'), findsOneWidget);
+    // v3: timeline dates use the long formatter (e.g. '1 March 2026').
+    expect(find.text('1 March 2026'), findsOneWidget);
     expect(
       find.descendant(of: timeline, matching: find.text('Date TBD')),
       findsOneWidget,
@@ -1382,20 +1420,31 @@ void main() {
       findsOneWidget,
     );
 
-    // Recruiting card.
+    // Recruiting card: 'Open' status pill, member count and needs line.
     expect(find.text('Team Aurora'), findsOneWidget);
     expect(find.text('Led by Nadia A.'), findsOneWidget);
     expect(find.text('Flutter'), findsOneWidget);
     expect(find.text('User Research'), findsOneWidget);
-    expect(find.text('Team members: 2/3 members'), findsOneWidget);
+    expect(find.text('2/3 members'), findsOneWidget);
     expect(find.text('Needs: Flutter Developer'), findsOneWidget);
+    expect(
+      find.descendant(of: section, matching: find.text('Open')),
+      findsOneWidget,
+    );
 
-    // Full card: badge and member count, but no join request anywhere except
-    // the single recruiting card's.
+    // Full card: 'Full' pill, member count and 'Team complete', but no join
+    // request anywhere except the single recruiting card's.
     expect(find.text('Nexus Studio'), findsOneWidget);
     expect(find.text('Led by Raka P.'), findsOneWidget);
     expect(find.text('Full'), findsOneWidget);
-    expect(find.text('Team members: 3/3 members'), findsOneWidget);
+    expect(find.text('3/3 members'), findsOneWidget);
+    expect(find.text('Team complete'), findsOneWidget);
+
+    // v3: skill chips only -- the 'Skills' label line was removed.
+    expect(
+      find.descendant(of: section, matching: find.text('Skills')),
+      findsNothing,
+    );
 
     // One "View Team" per card; only the recruiting card offers a join request,
     // so the full card's copy is provably absent.
@@ -1538,8 +1587,16 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: card, matching: find.byIcon(Icons.business_rounded)),
+      find.descendant(
+        of: card,
+        matching: find.byIcon(Icons.account_balance_rounded),
+      ),
       findsOneWidget,
+    );
+    // v3: the placeholder is a plain icon -- no icon box and no ClipRRect.
+    expect(
+      find.descendant(of: card, matching: find.byType(ClipRRect)),
+      findsNothing,
     );
 
     // Organizer-provided description wins over the fallback.
@@ -1595,7 +1652,6 @@ void main() {
         'Registration information',
         'Registration fee',
         'Free',
-        'Official registration method',
         'Official registration method not provided',
         'Registration instructions are not available in the prototype data.',
         'Official registration link not available.',
@@ -1606,6 +1662,22 @@ void main() {
           reason: 'missing registration copy "$copy"',
         );
       }
+      // v3: the old 'Official registration method' label is gone, and the
+      // link is a standalone caption row led by an info icon.
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.text('Official registration method'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.byIcon(Icons.info_outline_rounded),
+        ),
+        findsOneWidget,
+      );
 
       // Provided variant: every value is echoed, the link as plain text.
       const url = 'https://telkomuniversity.ac.id/registration';
@@ -1744,4 +1816,75 @@ void main() {
       );
     },
   );
+
+  testWidgets('section divider rhythm matches the v3 reference', (
+    WidgetTester tester,
+  ) async {
+    // Fully populated fixture: About renders, so all 7 section dividers exist
+    // (View Saved Competitions always renders its divider).
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [
+          _participation(
+            theme: 'Inclusive digital competition experiences',
+            objectives: const <String>['Understand a defined user problem.'],
+            fields: const <String>['Product design.'],
+            deliverables: const <String>['Research summary.'],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The date-rows card owns exactly one internal divider; it is excluded
+    // from the section-divider count below.
+    expect(
+      find.descendant(
+        of: find.byType(CompetitionDateRows),
+        matching: find.byType(Divider),
+      ),
+      findsOneWidget,
+    );
+
+    final dividers = _sectionDividers(tester);
+    expect(
+      dividers,
+      hasLength(7),
+      reason: 'one divider per section except Organizer (v3 reference)',
+    );
+
+    // The first section divider sits between the date rows and About.
+    final firstDivider = find.byElementPredicate(
+      (element) => element == dividers.first,
+    );
+    final dateRowsRect = tester.getRect(find.byType(CompetitionDateRows));
+    final aboutRect = tester.getRect(find.byType(AboutCompetitionSection));
+    expect(
+      tester.getRect(firstDivider).top,
+      greaterThan(dateRowsRect.bottom),
+      reason: 'the first divider renders below the date-rows card',
+    );
+    expect(
+      tester.getRect(firstDivider).bottom,
+      lessThan(aboutRect.top),
+      reason: 'the first divider renders above the About section',
+    );
+
+    // About hidden (description/theme null, all lists empty) -> 6 dividers.
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [_participation(description: null)],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AboutCompetitionSection), findsNothing);
+    expect(
+      _sectionDividers(tester),
+      hasLength(6),
+      reason: 'the divider above a hidden About section is not rendered',
+    );
+  });
 }
