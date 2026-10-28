@@ -11,6 +11,8 @@ import 'dart:async';
 import 'package:app/features/my_competitions/data/mock_my_competitions_repository.dart';
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
+import 'package:app/features/my_competitions/domain/competition_timeline_item.dart';
+import 'package:app/features/my_competitions/domain/team_preview.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,6 +153,103 @@ void main() {
       expect(completed.description, isNull);
       expect(completed.teamSize, '2 members');
       expect(completed.registrationDeadline, DateTime(2026, 8, 10));
+    });
+
+    test('seeds the Competition Detail v2 fields of every row', () async {
+      final participations = await MockMyCompetitionsRepository(
+        latency: Duration.zero,
+        mutationLatency: Duration.zero,
+      ).fetchParticipations();
+
+      // No seed publishes an organizer logo/description or a registration
+      // URL yet, so those optional fields stay unset (placeholder/default
+      // copy paths are exercised by a different suite).
+      for (final participation in participations) {
+        expect(
+          participation.organizerLogoUrl,
+          isNull,
+          reason: '${participation.id} must use the organizer logo fallback',
+        );
+        expect(
+          participation.organizerDescription,
+          isNull,
+          reason: '${participation.id} must use the default organizer copy',
+        );
+        expect(
+          participation.registrationUrl,
+          isNull,
+          reason: '${participation.id} must stay display-only',
+        );
+      }
+
+      final planned = participations[0];
+      expect(planned.finalSubmissionDate, DateTime(2026, 4, 18));
+      expect(planned.competitionDate, DateTime(2026, 4, 25));
+      expect(planned.registrationFee, 'Free');
+      expect(planned.registrationMethod, isNull);
+      expect(planned.theme, 'Inclusive digital competition experiences');
+      expect(planned.objectives, hasLength(2));
+      expect(planned.objectives.first, 'Understand a defined user problem.');
+      expect(planned.fields, hasLength(3));
+      expect(planned.fields.first, 'Product design.');
+      expect(planned.deliverables, hasLength(3));
+      expect(planned.deliverables.first, 'Research summary.');
+      expect(planned.eligibility, hasLength(3));
+      expect(
+        planned.eligibility,
+        contains('Team of 2${_enDash}3 participants.'),
+      );
+      expect(planned.timeline, hasLength(4));
+      expect(planned.timeline.map((item) => item.title).toList(), <String>[
+        'Registration Opens',
+        'Registration Closes',
+        'Technical Briefing',
+        'Final Presentation',
+      ]);
+      expect(planned.timeline.first.date, DateTime(2026, 3, 1));
+
+      expect(planned.teamPreviews, hasLength(2));
+      final aurora = planned.teamPreviews[0];
+      expect(aurora.name, 'Team Aurora');
+      expect(aurora.leaderName, 'Nadia A.');
+      expect(aurora.skills, <String>['Flutter', 'User Research']);
+      expect(aurora.memberCount, 2);
+      expect(aurora.maxMembers, 3);
+      expect(aurora.needs, 'Flutter Developer');
+      expect(aurora.isFull, isFalse);
+
+      final nexus = planned.teamPreviews[1];
+      expect(nexus.name, 'Nexus Studio');
+      expect(nexus.leaderName, 'Raka P.');
+      expect(nexus.memberCount, 3);
+      expect(nexus.maxMembers, 3);
+      expect(nexus.needs, isNull);
+      expect(nexus.isFull, isTrue);
+
+      final preparing = participations[1];
+      expect(preparing.finalSubmissionDate, DateTime(2026, 11, 10));
+      expect(preparing.competitionDate, DateTime(2026, 11, 20));
+      expect(preparing.registrationFee, 'IDR 150,000');
+      expect(preparing.theme, isNull);
+      expect(preparing.fields, isEmpty);
+      expect(preparing.teamPreviews, isEmpty);
+      expect(preparing.timeline, hasLength(4));
+
+      final registered = participations[2];
+      expect(registered.registrationMethod, 'University nomination');
+      expect(registered.theme, 'Sustainable innovation');
+      expect(registered.timeline, hasLength(2));
+      expect(registered.timeline.first.title, 'Registration Closes');
+
+      final completed = participations[3];
+      expect(completed.theme, isNull);
+      expect(completed.objectives, isEmpty);
+      expect(completed.deliverables, isEmpty);
+      expect(completed.eligibility, isEmpty);
+      expect(completed.timeline, isEmpty);
+      expect(completed.teamPreviews, isEmpty);
+      expect(completed.fields, hasLength(1));
+      expect(completed.fields.single, 'Data science.');
     });
 
     test('exactly three of the four seeds count as active', () async {
@@ -1110,6 +1209,95 @@ void main() {
     });
   });
 
+  group('TeamPreview.isFull', () {
+    test('is false while the team still has an open slot', () {
+      final preview = TeamPreview(
+        name: 'Team Aurora',
+        leaderName: 'Nadia A.',
+        description: 'Prototype team.',
+        memberCount: 2,
+        maxMembers: 3,
+      );
+
+      expect(preview.isFull, isFalse);
+    });
+
+    test('is true when the team is exactly at its member limit', () {
+      final preview = TeamPreview(
+        name: 'Nexus Studio',
+        leaderName: 'Raka P.',
+        description: 'Prototype team.',
+        memberCount: 3,
+        maxMembers: 3,
+      );
+
+      expect(preview.isFull, isTrue);
+    });
+
+    test('is true when the team is over its member limit', () {
+      final preview = TeamPreview(
+        name: 'Overbooked Studio',
+        leaderName: 'Raka P.',
+        description: 'Prototype team.',
+        memberCount: 4,
+        maxMembers: 3,
+      );
+
+      expect(preview.isFull, isTrue);
+    });
+
+    test('defaults skills to an empty list and needs to null', () {
+      final preview = TeamPreview(
+        name: 'Team Aurora',
+        leaderName: 'Nadia A.',
+        description: 'Prototype team.',
+        memberCount: 1,
+        maxMembers: 4,
+      );
+
+      expect(preview.skills, isEmpty);
+      expect(preview.needs, isNull);
+      expect(preview.isFull, isFalse);
+    });
+
+    test('keeps the provided skills and open role', () {
+      final preview = TeamPreview(
+        name: 'Team Aurora',
+        leaderName: 'Nadia A.',
+        description: 'Prototype team.',
+        skills: const <String>['Flutter', 'User Research'],
+        memberCount: 2,
+        maxMembers: 3,
+        needs: 'Flutter Developer',
+      );
+
+      expect(preview.skills, <String>['Flutter', 'User Research']);
+      expect(preview.needs, 'Flutter Developer');
+    });
+  });
+
+  group('CompetitionTimelineItem defaults', () {
+    test('leaves date and description null when they are omitted', () {
+      const item = CompetitionTimelineItem(title: 'Registration Closes');
+
+      expect(item.title, 'Registration Closes');
+      expect(item.date, isNull);
+      expect(item.description, isNull);
+    });
+
+    test('keeps the provided title, date and description', () {
+      final item = CompetitionTimelineItem(
+        title: 'Technical Briefing',
+        date: DateTime(2026, 4, 2),
+        description: 'Mandatory for every registered team.',
+      );
+
+      expect(item.title, 'Technical Briefing');
+      expect(item.date, DateTime(2026, 4, 2));
+      expect(item.description, 'Mandatory for every registered team.');
+    });
+  });
+
   group('CompetitionParticipation.registrationStatusAt', () {
     final now = DateTime(2026, 10, 28, 12);
 
@@ -1179,7 +1367,10 @@ void main() {
       () async {
         final fake = _FakeMyCompetitionsRepository();
         final container = _createContainer(fake);
-        await container.read(myCompetitionsControllerProvider.future);
+        final loaded = await container.read(
+          myCompetitionsControllerProvider.future,
+        );
+        final seeded = loaded.firstWhere((p) => p.id == 'participation-2');
 
         await container
             .read(myCompetitionsControllerProvider.notifier)
@@ -1192,7 +1383,7 @@ void main() {
 
         expect(updated.status, ParticipationStatus.completed);
         expect(updated.isBookmarked, isTrue);
-        _expectDetailFieldsPreserved(updated);
+        _expectDetailFieldsPreserved(updated, seeded: seeded);
       },
     );
 
@@ -1201,7 +1392,10 @@ void main() {
       () async {
         final fake = _FakeMyCompetitionsRepository();
         final container = _createContainer(fake);
-        await container.read(myCompetitionsControllerProvider.future);
+        final loaded = await container.read(
+          myCompetitionsControllerProvider.future,
+        );
+        final seeded = loaded.firstWhere((p) => p.id == 'participation-2');
 
         await container
             .read(myCompetitionsControllerProvider.notifier)
@@ -1214,9 +1408,41 @@ void main() {
 
         expect(toggled.isBookmarked, isFalse);
         expect(toggled.status, ParticipationStatus.preparing);
-        _expectDetailFieldsPreserved(toggled);
+        _expectDetailFieldsPreserved(toggled, seeded: seeded);
       },
     );
+
+    test('keeps the non-empty about lists, timeline and team previews of '
+        'participation-1 through a status change', () async {
+      final fake = _FakeMyCompetitionsRepository();
+      final container = _createContainer(fake);
+      final loaded = await container.read(
+        myCompetitionsControllerProvider.future,
+      );
+      final seeded = loaded.firstWhere((p) => p.id == 'participation-1');
+
+      await container
+          .read(myCompetitionsControllerProvider.notifier)
+          .updateStatus('participation-1', ParticipationStatus.completed);
+
+      final updated = container
+          .read(myCompetitionsControllerProvider)
+          .requireValue
+          .firstWhere((p) => p.id == 'participation-1');
+
+      expect(updated.status, ParticipationStatus.completed);
+      expect(updated.isBookmarked, isFalse);
+      expect(updated.theme, 'Inclusive digital competition experiences');
+      expect(updated.objectives, same(seeded.objectives));
+      expect(updated.fields, same(seeded.fields));
+      expect(updated.deliverables, same(seeded.deliverables));
+      expect(updated.eligibility, same(seeded.eligibility));
+      expect(updated.timeline, same(seeded.timeline));
+      expect(updated.timeline, hasLength(4));
+      expect(updated.teamPreviews, same(seeded.teamPreviews));
+      expect(updated.teamPreviews, hasLength(2));
+      expect(updated.teamPreviews.first.name, 'Team Aurora');
+    });
   });
 }
 
@@ -1240,7 +1466,9 @@ ProviderContainer _createContainer(MyCompetitionsRepository repository) {
 /// one per status, ids `participation-1`..`participation-4`, every `posterUrl`
 /// `''` and only `participation-2` bookmarked. The Competition Detail fields
 /// (description, organizer, team size, prizes, registration deadline, format
-/// and level) mirror the temporary mock in the data layer.
+/// and level) and the Detail-v2 fields (final submission/competition dates,
+/// registration fee/method/URL, theme, about lists, eligibility, timeline and
+/// team previews) mirror the temporary mock in the data layer.
 List<CompetitionParticipation> _seedParticipations() {
   return <CompetitionParticipation>[
     CompetitionParticipation(
@@ -1259,6 +1487,70 @@ List<CompetitionParticipation> _seedParticipations() {
       registrationDeadline: DateTime(2026, 3, 28),
       format: CompetitionFormat.team,
       level: CompetitionLevel.national,
+      finalSubmissionDate: DateTime(2026, 4, 18),
+      competitionDate: DateTime(2026, 4, 25),
+      registrationFee: 'Free',
+      theme: 'Inclusive digital competition experiences',
+      objectives: <String>[
+        'Understand a defined user problem.',
+        'Create an accessible mobile experience.',
+      ],
+      fields: <String>[
+        'Product design.',
+        'User research.',
+        'Interaction design.',
+      ],
+      deliverables: <String>[
+        'Research summary.',
+        'Interactive prototype.',
+        'Presentation deck.',
+      ],
+      eligibility: <String>[
+        'Active university student in Indonesia.',
+        'Team of 2${_enDash}3 participants.',
+        'Original, unpublished concept.',
+      ],
+      timeline: <CompetitionTimelineItem>[
+        CompetitionTimelineItem(
+          title: 'Registration Opens',
+          date: DateTime(2026, 3, 1),
+        ),
+        CompetitionTimelineItem(
+          title: 'Registration Closes',
+          date: DateTime(2026, 3, 28),
+        ),
+        CompetitionTimelineItem(
+          title: 'Technical Briefing',
+          date: DateTime(2026, 4, 2),
+        ),
+        CompetitionTimelineItem(
+          title: 'Final Presentation',
+          date: DateTime(2026, 4, 25),
+        ),
+      ],
+      teamPreviews: <TeamPreview>[
+        TeamPreview(
+          name: 'Team Aurora',
+          leaderName: 'Nadia A.',
+          description:
+              'A simpler mobile journey for discovering student '
+              'competitions.',
+          skills: <String>['Flutter', 'User Research'],
+          memberCount: 2,
+          maxMembers: 3,
+          needs: 'Flutter Developer',
+        ),
+        TeamPreview(
+          name: 'Nexus Studio',
+          leaderName: 'Raka P.',
+          description:
+              'An accessible dashboard for first-time competition '
+              'participants.',
+          skills: <String>['UI Design', 'Presentation'],
+          memberCount: 3,
+          maxMembers: 3,
+        ),
+      ],
     ),
     CompetitionParticipation(
       id: 'participation-2',
@@ -1280,6 +1572,30 @@ List<CompetitionParticipation> _seedParticipations() {
       registrationDeadline: DateTime(2026, 11, 15),
       format: CompetitionFormat.team,
       level: CompetitionLevel.national,
+      finalSubmissionDate: DateTime(2026, 11, 10),
+      competitionDate: DateTime(2026, 11, 20),
+      registrationFee: 'IDR 150,000',
+      objectives: <String>['Deliver a working software product.'],
+      deliverables: <String>['Source code.', 'Demo video.'],
+      eligibility: <String>['Team of 3${_enDash}5 participants.'],
+      timeline: <CompetitionTimelineItem>[
+        CompetitionTimelineItem(
+          title: 'Registration Opens',
+          date: DateTime(2026, 9, 1),
+        ),
+        CompetitionTimelineItem(
+          title: 'Registration Closes',
+          date: DateTime(2026, 11, 15),
+        ),
+        CompetitionTimelineItem(
+          title: 'Technical Briefing',
+          date: DateTime(2026, 11, 18),
+        ),
+        CompetitionTimelineItem(
+          title: 'Final Presentation',
+          date: DateTime(2026, 11, 20),
+        ),
+      ],
       isBookmarked: true,
     ),
     CompetitionParticipation(
@@ -1301,6 +1617,23 @@ List<CompetitionParticipation> _seedParticipations() {
       registrationDeadline: DateTime(2026, 9, 30),
       format: CompetitionFormat.individual,
       level: CompetitionLevel.international,
+      finalSubmissionDate: DateTime(2026, 9, 20),
+      competitionDate: DateTime(2026, 10, 15),
+      registrationFee: 'Free',
+      registrationMethod: 'University nomination',
+      theme: 'Sustainable innovation',
+      fields: <String>['Engineering.', 'Business.'],
+      eligibility: <String>['Open to all undergraduate students.'],
+      timeline: <CompetitionTimelineItem>[
+        CompetitionTimelineItem(
+          title: 'Registration Closes',
+          date: DateTime(2026, 9, 30),
+        ),
+        CompetitionTimelineItem(
+          title: 'Final Presentation',
+          date: DateTime(2026, 10, 15),
+        ),
+      ],
     ),
     CompetitionParticipation(
       id: 'participation-4',
@@ -1317,6 +1650,10 @@ List<CompetitionParticipation> _seedParticipations() {
       registrationDeadline: DateTime(2026, 8, 10),
       format: CompetitionFormat.team,
       level: CompetitionLevel.national,
+      finalSubmissionDate: DateTime(2026, 8, 1),
+      competitionDate: DateTime(2026, 9, 5),
+      registrationFee: 'Free',
+      fields: <String>['Data science.'],
     ),
   ];
 }
@@ -1338,9 +1675,14 @@ CompetitionParticipation _participationWith({
   );
 }
 
-/// Asserts that every Competition Detail field of the seeded
-/// `participation-2` row survived the mutation that produced [participation].
-void _expectDetailFieldsPreserved(CompetitionParticipation participation) {
+/// Asserts that all 23 live Competition Detail fields (the 9 Detail-v1 fields
+/// plus the 14 Detail-v2 fields) of the seeded `participation-2` row [seeded]
+/// survived the mutation that produced [participation].
+void _expectDetailFieldsPreserved(
+  CompetitionParticipation participation, {
+  required CompetitionParticipation seeded,
+}) {
+  // Detail-v1 scalars.
   expect(
     participation.description,
     'Dummy competition data for prototype demonstration.',
@@ -1357,6 +1699,43 @@ void _expectDetailFieldsPreserved(CompetitionParticipation participation) {
   expect(participation.format, CompetitionFormat.team);
   expect(participation.level, CompetitionLevel.national);
   expect(participation.registrationStatus, isNull);
+
+  // Detail-v2 scalars.
+  expect(participation.organizerLogoUrl, isNull);
+  expect(participation.organizerDescription, isNull);
+  expect(participation.finalSubmissionDate, DateTime(2026, 11, 10));
+  expect(participation.competitionDate, DateTime(2026, 11, 20));
+  expect(participation.registrationFee, 'IDR 150,000');
+  expect(participation.registrationMethod, isNull);
+  expect(participation.registrationUrl, isNull);
+  expect(participation.theme, isNull);
+
+  // Detail-v2 lists survive as the very same instances (copyWith must not
+  // drop or rebuild them)...
+  expect(participation.objectives, same(seeded.objectives));
+  expect(participation.fields, same(seeded.fields));
+  expect(participation.deliverables, same(seeded.deliverables));
+  expect(participation.eligibility, same(seeded.eligibility));
+  expect(participation.timeline, same(seeded.timeline));
+  expect(participation.teamPreviews, same(seeded.teamPreviews));
+
+  // ...and they keep their seeded content.
+  expect(participation.objectives, <String>[
+    'Deliver a working software product.',
+  ]);
+  expect(participation.fields, isEmpty);
+  expect(participation.deliverables, <String>['Source code.', 'Demo video.']);
+  expect(participation.eligibility, <String>[
+    'Team of 3${_enDash}5 participants.',
+  ]);
+  expect(participation.timeline.map((item) => item.title).toList(), <String>[
+    'Registration Opens',
+    'Registration Closes',
+    'Technical Briefing',
+    'Final Presentation',
+  ]);
+  expect(participation.timeline.first.date, DateTime(2026, 9, 1));
+  expect(participation.teamPreviews, isEmpty);
 }
 
 /// Thrown by [_FakeMyCompetitionsRepository] to exercise the failure paths.

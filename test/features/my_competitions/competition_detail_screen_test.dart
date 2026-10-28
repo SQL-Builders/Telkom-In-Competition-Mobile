@@ -1,5 +1,5 @@
 /// Widget tests for the full-screen Competition Detail screen (Competition
-/// Detail spec §4–§15).
+/// Detail spec §4–§19, v2 layout).
 ///
 /// Harness notes:
 /// * [FakeMyCompetitionsRepository] is a hand-rolled double injected through
@@ -16,8 +16,15 @@
 ///   the root navigator (`parentNavigatorKey`).
 /// * Assertions are scoped to a single widget ([CompetitionDetailHeader],
 ///   [CompetitionMetadataChips], [CompetitionDetailsGrid], [PrizePoolCard],
-///   [RegistrationDeadlineSection], [CompetitionBottomActions]) whenever a
-///   value (the title, "Open"/"Closed") could appear in more than one place.
+///   [RegistrationDeadlineSection], [CompetitionDateRows],
+///   [AboutCompetitionSection], [RegistrationInformationSection],
+///   [OrganizerCard], [CompetitionBottomActions]) whenever a value (the
+///   title, "Open"/"Closed", the description, `Date TBD`) could appear in more
+///   than one place. The v2 layout renders the description twice (intro
+///   paragraph + About section) and can render `Date TBD` three times
+///   (registration deadline, both date rows, undated timeline entries).
+/// * SnackBars are asserted through [SnackBar]-scoped finders because the
+///   reminder card itself carries the same copy that its tap surfaces.
 /// * Tests asserting RELATIVE time copy ('10 days left', 'Registration
 ///   closed') derive their deadlines from `DateTime.now()` inside the test;
 ///   only absolute display strings (e.g. `28 Mar 2026`) use fixed dates.
@@ -25,19 +32,30 @@ library;
 
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
+import 'package:app/features/my_competitions/domain/competition_timeline_item.dart';
+import 'package:app/features/my_competitions/domain/team_preview.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
+import 'package:app/features/my_competitions/presentation/widgets/about_competition_section.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_bottom_actions.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_date_rows.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_detail_header.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_details_grid.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_metadata_chips.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_organizer_section.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_poster.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_timeline.dart';
+import 'package:app/features/my_competitions/presentation/widgets/deadline_reminder_card.dart';
+import 'package:app/features/my_competitions/presentation/widgets/eligibility_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/find_your_team_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/organizer_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/prize_pool_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/registration_deadline_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/registration_information_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/saved_competitions_button.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_badge.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_selection_card.dart';
 import 'package:flutter/material.dart';
@@ -161,6 +179,21 @@ CompetitionParticipation _participation({
   String? category = 'UI/UX Design',
   int? year = 2026,
   bool isBookmarked = false,
+  // v2 detail fields (spec §10–§19).
+  String? organizerLogoUrl,
+  String? organizerDescription,
+  DateTime? finalSubmissionDate,
+  DateTime? competitionDate,
+  String? registrationFee,
+  String? registrationMethod,
+  String? registrationUrl,
+  String? theme,
+  List<String> objectives = const <String>[],
+  List<String> fields = const <String>[],
+  List<String> deliverables = const <String>[],
+  List<String> eligibility = const <String>[],
+  List<CompetitionTimelineItem> timeline = const <CompetitionTimelineItem>[],
+  List<TeamPreview> teamPreviews = const <TeamPreview>[],
 }) {
   return CompetitionParticipation(
     id: id,
@@ -182,6 +215,20 @@ CompetitionParticipation _participation({
     level: level,
     registrationStatus: registrationStatus,
     isBookmarked: isBookmarked,
+    organizerLogoUrl: organizerLogoUrl,
+    organizerDescription: organizerDescription,
+    finalSubmissionDate: finalSubmissionDate,
+    competitionDate: competitionDate,
+    registrationFee: registrationFee,
+    registrationMethod: registrationMethod,
+    registrationUrl: registrationUrl,
+    theme: theme,
+    objectives: objectives,
+    fields: fields,
+    deliverables: deliverables,
+    eligibility: eligibility,
+    timeline: timeline,
+    teamPreviews: teamPreviews,
   );
 }
 
@@ -290,6 +337,31 @@ Future<void> _selectStatus(
 StatusBadge _detailBadge(WidgetTester tester) =>
     tester.widget<StatusBadge>(find.byType(StatusBadge));
 
+/// The visible SnackBar copy matching [text].
+///
+/// v2 feedback copy can also exist inside the tapped widget itself (the
+/// reminder card), so unfiltered `find.text` assertions are ambiguous.
+Finder _snackBarText(String text) =>
+    find.descendant(of: find.byType(SnackBar), matching: find.text(text));
+
+/// Scrolls [finder] into view, taps it and waits for animations.
+Future<void> _tapAfterScrolling(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Lets the current SnackBar time out.
+///
+/// `ScaffoldMessenger` queues SnackBars, so a second tap would otherwise only
+/// surface the first message.
+Future<void> _dismissSnackBar(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 4));
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsNothing);
+}
+
 void main() {
   testWidgets('loading state shows a spinner, then the detail content', (
     WidgetTester tester,
@@ -314,7 +386,7 @@ void main() {
   });
 
   testWidgets(
-    'header renders the uppercased category, title, year and poster placeholder',
+    'header renders the centered app name, uppercased category, title and year',
     (WidgetTester tester) async {
       await _pumpDetail(
         tester,
@@ -324,6 +396,15 @@ void main() {
 
       final header = find.byType(CompetitionDetailHeader);
       expect(header, findsOneWidget);
+      // v2 header: the poster banner was removed; the centered application
+      // name took its place.
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.text('Telkom-In-Competition'),
+        ),
+        findsOneWidget,
+      );
       // The header uppercases the category; the chip shows the raw value.
       expect(
         find.descendant(of: header, matching: find.text('UI/UX DESIGN')),
@@ -355,20 +436,8 @@ void main() {
         findsOneWidget,
       );
 
-      // Empty poster url -> placeholder, never a network image.
-      final poster = find.byType(CompetitionPoster);
-      expect(poster, findsOneWidget);
-      expect(
-        find.descendant(
-          of: poster,
-          matching: find.byIcon(Icons.emoji_events_outlined),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: poster, matching: find.byType(Image)),
-        findsNothing,
-      );
+      // No poster banner anywhere on the v2 detail screen.
+      expect(find.byType(CompetitionPoster), findsNothing);
     },
   );
 
@@ -388,8 +457,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // v2 renders the description twice: the intro paragraph above the chips
+    // and the copy inside the About the competition section.
     expect(
       find.text('A national design competition for students.'),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AboutCompetitionSection),
+        matching: find.text('A national design competition for students.'),
+      ),
       findsOneWidget,
     );
 
@@ -587,7 +665,9 @@ void main() {
       findsOneWidget,
     );
 
-    // Missing deadline -> placeholder copy from the shared formatters.
+    // Missing deadline -> placeholder copy from the shared formatters. The
+    // finder stays scoped to the section because v2 can also render `Date TBD`
+    // in the date rows and in undated timeline entries.
     await _pumpDetail(
       tester,
       repository: FakeMyCompetitionsRepository(items: [_participation()]),
@@ -990,56 +1070,678 @@ void main() {
     );
   });
 
-  testWidgets('long title on a small 320x568 screen scrolls without overflow', (
+  testWidgets('date rows render the final submission and competition dates', (
     WidgetTester tester,
   ) async {
-    const longTitle =
-        'National Digital Innovation Championship with an Extremely Long '
-        'Multi-Stage Competition Name That Wraps Across Several Lines 2026';
-
-    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
     await _pumpDetail(
       tester,
       repository: FakeMyCompetitionsRepository(
-        items: [_participation(title: longTitle)],
+        items: [
+          _participation(
+            finalSubmissionDate: DateTime(2026, 4, 18),
+            competitionDate: DateTime(2026, 4, 25),
+          ),
+        ],
       ),
     );
     await tester.pumpAndSettle();
 
-    // Collected first so the scroll assertions below run (and report) before
-    // the final takeException() checks; a layout regression still fails.
-    final initialException = tester.takeException();
+    final card = find.byType(CompetitionDateRows);
+    expect(card, findsOneWidget);
+    for (final label in <String>['Final submission', 'Competition date']) {
+      expect(
+        find.descendant(of: card, matching: find.text(label)),
+        findsOneWidget,
+        reason: 'missing date row label "$label"',
+      );
+    }
+    expect(
+      find.descendant(of: card, matching: find.text('18 Apr 2026')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('25 Apr 2026')),
+      findsOneWidget,
+    );
 
-    for (var step = 0; step < 6; step++) {
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -300),
+    // Missing dates -> placeholder inside the same card. Scoped because the
+    // registration section renders its own `Date TBD` for a null deadline.
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(CompetitionDateRows),
+        matching: find.text('Date TBD'),
+      ),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets(
+    'about section renders theme, objectives, fields and deliverables',
+    (WidgetTester tester) async {
+      const description = 'A national design competition for students.';
+      const theme = 'Inclusive digital competition experiences';
+
+      await _pumpDetail(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: [
+            _participation(
+              description: description,
+              theme: theme,
+              objectives: const <String>['Understand a defined user problem.'],
+              fields: const <String>['Product design.'],
+              deliverables: const <String>['Research summary.'],
+            ),
+          ],
+        ),
       );
       await tester.pumpAndSettle();
+
+      final section = find.byType(AboutCompetitionSection);
+      expect(section, findsOneWidget);
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.text('About the competition'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: section, matching: find.text(description)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: section, matching: find.text('Theme / Challenge')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: section, matching: find.text(theme)),
+        findsOneWidget,
+      );
+      for (final heading in <String>[
+        'Objectives',
+        'Fields',
+        'Required Deliverables',
+      ]) {
+        expect(
+          find.descendant(of: section, matching: find.text(heading)),
+          findsOneWidget,
+          reason: 'missing about heading "$heading"',
+        );
+      }
+      for (final item in <String>[
+        'Understand a defined user problem.',
+        'Product design.',
+        'Research summary.',
+      ]) {
+        expect(
+          find.descendant(of: section, matching: find.text(item)),
+          findsOneWidget,
+          reason: 'missing about list item "$item"',
+        );
+      }
+
+      // Every About input empty -> the whole section collapses.
+      await _pumpDetail(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: [_participation(description: null)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('About the competition'), findsNothing);
+    },
+  );
+
+  testWidgets('eligibility section renders one check per requirement', (
+    WidgetTester tester,
+  ) async {
+    const requirements = <String>[
+      'Active university student in Indonesia.',
+      'Team of 2–3 participants.',
+    ];
+
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [_participation(eligibility: requirements)],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final section = find.byType(EligibilitySection);
+    expect(section, findsOneWidget);
+    expect(
+      find.descendant(
+        of: section,
+        matching: find.text('Eligibility & requirements'),
+      ),
+      findsOneWidget,
+    );
+    for (final requirement in requirements) {
+      expect(
+        find.descendant(of: section, matching: find.text(requirement)),
+        findsOneWidget,
+        reason: 'missing eligibility requirement "$requirement"',
+      );
+    }
+    expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(2));
+
+    // Empty list -> explicit placeholder copy, no check icons.
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(EligibilitySection),
+        matching: find.text('No eligibility requirements provided.'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+  });
+
+  testWidgets('timeline sorts ascending with undated entries last', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [
+          _participation(
+            // Deliberately out of order: the widget must not trust the input.
+            timeline: <CompetitionTimelineItem>[
+              CompetitionTimelineItem(
+                title: 'Final Presentation',
+                date: DateTime(2026, 4, 25),
+              ),
+              CompetitionTimelineItem(
+                title: 'Registration Opens',
+                date: DateTime(2026, 3, 1),
+              ),
+              CompetitionTimelineItem(title: 'Award Announcement'),
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final timeline = find.byType(CompetitionTimeline);
+    expect(timeline, findsOneWidget);
+    expect(
+      find.descendant(of: timeline, matching: find.text('Important timeline')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Registration Opens'));
+    await tester.pumpAndSettle();
+
+    // Rendered order is the sorted order, not the fixture order.
+    final registrationY = tester.getTopLeft(find.text('Registration Opens')).dy;
+    final finalY = tester.getTopLeft(find.text('Final Presentation')).dy;
+    final undatedY = tester.getTopLeft(find.text('Award Announcement')).dy;
+    expect(
+      registrationY,
+      lessThan(finalY),
+      reason: '1 Mar 2026 must render above 25 Apr 2026',
+    );
+    expect(finalY, lessThan(undatedY), reason: 'undated entries render last');
+    expect(find.text('1 Mar 2026'), findsOneWidget);
+    expect(
+      find.descendant(of: timeline, matching: find.text('Date TBD')),
+      findsOneWidget,
+    );
+
+    // Empty timeline -> placeholder copy.
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Timeline has not been provided.'), findsOneWidget);
+  });
+
+  testWidgets('find your team section renders team cards and the empty copy', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [
+          _participation(
+            teamPreviews: <TeamPreview>[
+              const TeamPreview(
+                name: 'Team Aurora',
+                leaderName: 'Nadia A.',
+                description:
+                    'A simpler mobile journey for discovering student '
+                    'competitions.',
+                skills: <String>['Flutter', 'User Research'],
+                memberCount: 2,
+                maxMembers: 3,
+                needs: 'Flutter Developer',
+              ),
+              const TeamPreview(
+                name: 'Nexus Studio',
+                leaderName: 'Raka P.',
+                description:
+                    'An accessible dashboard for first-time competition '
+                    'participants.',
+                skills: <String>['UI Design', 'Presentation'],
+                memberCount: 3,
+                maxMembers: 3,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final section = find.byType(FindYourTeamSection);
+    expect(section, findsOneWidget);
+    expect(
+      find.descendant(of: section, matching: find.text('Find Your Team')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: section,
+        matching: find.text(
+          'Find participants with complementary skills or join a team that '
+          'is recruiting.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: section,
+        matching: find.text('FUTURE FEATURE — NOT REQUIRED FOR MVP'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: section, matching: find.text('Find Teammates')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: section, matching: find.text('Create Team')),
+      findsOneWidget,
+    );
+
+    // Recruiting card.
+    expect(find.text('Team Aurora'), findsOneWidget);
+    expect(find.text('Led by Nadia A.'), findsOneWidget);
+    expect(find.text('Flutter'), findsOneWidget);
+    expect(find.text('User Research'), findsOneWidget);
+    expect(find.text('Team members: 2/3 members'), findsOneWidget);
+    expect(find.text('Needs: Flutter Developer'), findsOneWidget);
+
+    // Full card: badge and member count, but no join request anywhere except
+    // the single recruiting card's.
+    expect(find.text('Nexus Studio'), findsOneWidget);
+    expect(find.text('Led by Raka P.'), findsOneWidget);
+    expect(find.text('Full'), findsOneWidget);
+    expect(find.text('Team members: 3/3 members'), findsOneWidget);
+
+    // One "View Team" per card; only the recruiting card offers a join request,
+    // so the full card's copy is provably absent.
+    expect(find.text('View Team'), findsNWidgets(2));
+    expect(find.text('Request to Join'), findsOneWidget);
+
+    // No team previews -> empty copy.
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team Aurora'), findsNothing);
+    expect(find.text('No team previews available yet.'), findsOneWidget);
+  });
+
+  testWidgets('find your team actions show the not-available snackbar', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [
+          _participation(
+            teamPreviews: <TeamPreview>[
+              const TeamPreview(
+                name: 'Team Aurora',
+                leaderName: 'Nadia A.',
+                description: 'A recruiting team.',
+                skills: <String>['Flutter'],
+                memberCount: 2,
+                maxMembers: 3,
+                needs: 'Flutter Developer',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _tapAfterScrolling(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Find Teammates'),
+    );
+    expect(
+      _snackBarText('Find Your Team is not available yet.'),
+      findsOneWidget,
+    );
+    await _dismissSnackBar(tester);
+
+    await _tapAfterScrolling(
+      tester,
+      find.widgetWithText(FilledButton, 'Request to Join'),
+    );
+    expect(
+      _snackBarText('Find Your Team is not available yet.'),
+      findsOneWidget,
+    );
+    await _dismissSnackBar(tester);
+  });
+
+  testWidgets(
+    'deadline reminder card tap shows the inactive-feature snackbar',
+    (WidgetTester tester) async {
+      await _pumpDetail(
+        tester,
+        repository: FakeMyCompetitionsRepository(items: [_participation()]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Remind me before deadline'), findsOneWidget);
+      expect(find.text('Reminder feature is not active yet.'), findsOneWidget);
+
+      await _tapAfterScrolling(tester, find.byType(DeadlineReminderCard));
+
+      // The card copy stays on screen, so the SnackBar copy is asserted scoped.
+      expect(
+        _snackBarText('Reminder feature is not active yet.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Reminder feature is not active yet.'),
+        findsNWidgets(2),
+      );
+      await _dismissSnackBar(tester);
+    },
+  );
+
+  testWidgets('saved competitions card tap shows the not-available snackbar', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('View Saved Competitions'), findsOneWidget);
+
+    await _tapAfterScrolling(tester, find.byType(SavedCompetitionsButton));
+    expect(
+      _snackBarText('Saved Competitions is not available yet.'),
+      findsOneWidget,
+    );
+    await _dismissSnackBar(tester);
+  });
+
+  testWidgets('organizer card shows the name and the fallback description', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [_participation(organizer: 'Telkom University')],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final card = find.byType(OrganizerCard);
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('Organizer')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Telkom University')),
+      findsOneWidget,
+    );
+    // No organizer description and no logo URL -> placeholder copy + icon.
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(
+          'Organizer details will be provided with the competition data '
+          'source.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.byIcon(Icons.business_rounded)),
+      findsOneWidget,
+    );
+
+    // Organizer-provided description wins over the fallback.
+    const providedDescription =
+        'Telkom University is a private university in Bandung.';
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [
+          _participation(
+            organizer: 'Telkom University',
+            organizerDescription: providedDescription,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final populatedCard = find.byType(OrganizerCard);
+    expect(
+      find.descendant(
+        of: populatedCard,
+        matching: find.text(providedDescription),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: populatedCard,
+        matching: find.text(
+          'Organizer details will be provided with the competition data '
+          'source.',
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'registration information renders provided values and placeholder copy',
+    (WidgetTester tester) async {
+      await _pumpDetail(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: [_participation(registrationFee: 'Free')],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final section = find.byType(RegistrationInformationSection);
+      expect(section, findsOneWidget);
+      for (final copy in <String>[
+        'Registration information',
+        'Registration fee',
+        'Free',
+        'Official registration method',
+        'Official registration method not provided',
+        'Registration instructions are not available in the prototype data.',
+        'Official registration link not available.',
+      ]) {
+        expect(
+          find.descendant(of: section, matching: find.text(copy)),
+          findsOneWidget,
+          reason: 'missing registration copy "$copy"',
+        );
+      }
+
+      // Provided variant: every value is echoed, the link as plain text.
+      const url = 'https://telkomuniversity.ac.id/registration';
+      await _pumpDetail(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: [
+            _participation(
+              registrationFee: 'IDR 50,000',
+              registrationMethod: 'Online registration form',
+              registrationUrl: url,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final populatedSection = find.byType(RegistrationInformationSection);
+      for (final copy in <String>[
+        'IDR 50,000',
+        'Online registration form',
+        url,
+      ]) {
+        expect(
+          find.descendant(of: populatedSection, matching: find.text(copy)),
+          findsOneWidget,
+          reason: 'missing provided registration value "$copy"',
+        );
+      }
+      for (final placeholder in <String>[
+        'Official registration method not provided',
+        'Registration instructions are not available in the prototype data.',
+        'Official registration link not available.',
+      ]) {
+        expect(find.text(placeholder), findsNothing);
+      }
+
+      // The link is display-only: tapping it must not navigate or throw.
+      await tester.ensureVisible(find.text(url));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(url));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'long title on a small 320x568 screen scrolls to the last section without '
+    'overflow',
+    (WidgetTester tester) async {
+      const longTitle =
+          'National Digital Innovation Championship with an Extremely Long '
+          'Multi-Stage Competition Name That Wraps Across Several Lines 2026';
+
+      tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _pumpDetail(
+        tester,
+        repository: FakeMyCompetitionsRepository(
+          items: [_participation(title: longTitle)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Collected first so the scroll assertions below run (and report) before
+      // the final takeException() checks; a layout regression still fails.
+      final initialException = tester.takeException();
+
+      // Drag until the v2 bottom-most section ('Registration information') is
+      // painted, checking every step for overflows.
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      for (var step = 0; step < 40; step++) {
+        if (scrollable.position.pixels >= scrollable.position.maxScrollExtent) {
+          break;
+        }
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, -400),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'scrolling step $step must not overflow',
+        );
+      }
+      expect(
+        scrollable.position.pixels,
+        closeTo(scrollable.position.maxScrollExtent, 0.5),
+        reason: 'the scroll must reach the very bottom of the page',
+      );
+
+      // The long title wraps in both the header and the organizer heading.
+      expect(find.text(longTitle), findsNWidgets(2));
+
+      // The bottom-most v2 sections are reachable inside the small viewport.
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      expect(
+        viewport.overlaps(
+          tester.getRect(find.text('Registration information')),
+        ),
+        isTrue,
+        reason: '"Registration information" must be visible at the bottom',
+      );
+      expect(
+        viewport.overlaps(
+          tester.getRect(
+            find.text('Official registration link not available.'),
+          ),
+        ),
+        isTrue,
+        reason: 'the last registration card must be visible',
+      );
+
+      // The pinned bottom action stays inside the small viewport.
+      expect(_bottomBar(), findsOneWidget);
+      final manageRect = tester.getRect(_manageStatusButton());
+      expect(manageRect.top, greaterThanOrEqualTo(0.0));
+      expect(manageRect.bottom, lessThanOrEqualTo(568.0));
+
+      expect(
+        initialException,
+        isNull,
+        reason: 'initial layout on a 320x568 screen',
+      );
       expect(
         tester.takeException(),
         isNull,
-        reason: 'scrolling step $step must not overflow',
+        reason: 'no exception may remain after the full scroll',
       );
-    }
-
-    // The long title wraps in both the header and the organizer heading.
-    expect(find.text(longTitle), findsNWidgets(2));
-    // The last section is reachable and the pinned bottom action stays inside
-    // the small viewport.
-    expect(find.text('Registration & deadline'), findsOneWidget);
-    final manageRect = tester.getRect(_manageStatusButton());
-    expect(manageRect.top, greaterThanOrEqualTo(0.0));
-    expect(manageRect.bottom, lessThanOrEqualTo(568.0));
-
-    expect(
-      initialException,
-      isNull,
-      reason: 'initial layout on a 320x568 screen',
-    );
-  });
+    },
+  );
 }
