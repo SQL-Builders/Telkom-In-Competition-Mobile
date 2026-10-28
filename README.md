@@ -1,56 +1,53 @@
-# Telkom In Competition — Mobile (app)
+# Telkom In Competition — Mobile
 
-Aplikasi Flutter untuk **Telkom In Competition — Mobile**.
+Aplikasi mobile Flutter untuk peserta Telkom In Competition: menjelajahi kompetisi,
+membaca detail lomba, dan memantau status partisipasi sendiri.
 
-## Prasyarat
+Aplikasi masih dalam tahap pengembangan UI. Fitur **My Competitions** sudah berjalan
+penuh dengan **data mock in-memory**; autentikasi dan integrasi backend (Supabase) belum
+diimplementasikan.
 
-- **Flutter SDK Linux 3.47.7**
-  - WSL: sudah disiapkan tim di `~/flutter` — tidak perlu install sendiri.
-  - Windows: gunakan Flutter 3.47.x milik Anda (untuk target Android/desktop).
-- **File `.env`** — salin dari template lalu isi kredensial Supabase asli (isi **URL + publishable/anon key** — JANGAN service_role/secret key — file `.env` ter-bundle ke asset web publik):
+## Fitur
 
-  ```bash
-  cp .env.example .env
-  ```
+- **Splash Screen & Onboarding** — splash logo 3 detik, lanjut 3 halaman perkenalan.
+- **My Competitions** (fitur utama) — daftar partisipasi dengan filter status
+  (Planned/Preparing/Registered/Completed), bookmark, halaman detail kompetisi, dan
+  update status.
+- **Home, Explore, Profile** — masih placeholder.
 
-## Cara Menjalankan (WSL/Linux)
+## Tech Stack
 
-```bash
-bash run_web.sh
-```
+- **Flutter 3.47.7 & Dart 3.13.5** — framework aplikasi (Material 3).
+- **flutter_riverpod** — state management.
+- **go_router** — routing & navigasi (bottom navigation 4 tab).
+- **supabase_flutter** — backend yang direncanakan (baru diinisialisasi, belum ada query/auth).
+- **flutter_dotenv** — konfigurasi `.env`.
+- **flutter_lints** — linting.
 
-Script akan menjalankan `flutter pub get` lalu serve aplikasi, buka
-**http://localhost:8080** di browser. Dari browser Windows juga bisa —
-WSL2 otomatis meneruskan `localhost`.
-
-- Ganti port: `WEB_PORT=3000 bash run_web.sh`
-- Akses dari HP/LAN (dev only): `WEB_HOST=0.0.0.0 bash run_web.sh`
-
-Saat aplikasi sudah berjalan: `r` = hot restart (web tidak mendukung
-stateful hot reload), `R` = restart, `q` = quit.
-
-## Alternatif: Release Build
+## Menjalankan
 
 ```bash
-flutter build web --release
-cd build/web && python3 -m http.server 8080
+cp .env.example .env   # isi SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY (cukup publishable/anon key)
+flutter pub get
+flutter run
 ```
 
-## Android
+Di WSL/Linux bisa juga memakai `bash run_web.sh`, lalu buka http://localhost:8080.
 
-Project ini sudah punya scaffold `android/`. Jalankan dari sisi Windows
-dengan Android Studio atau `flutter run` menggunakan Flutter SDK dan
-Android SDK milik Anda — tidak bisa dijalankan dari WSL tanpa Android SDK.
+> ⚠️ File `.env` ikut ter-bundle saat build web, jadi jangan pernah mengisi secret/
+> `service_role` key di dalamnya.
 
-## Struktur Project
+## Struktur Folder
 
-```
+```text
 lib/
-├── app/        # entry app & routing
-├── core/       # konfigurasi inti (termasuk core/config/supabase_config.dart)
-└── features/   # fitur aplikasi (auth, explore, home, dll.)
+├── app/          # root widget, router, shell navigasi, dan tema
+├── core/         # konfigurasi Supabase
+└── features/     # splash, onboarding, auth, home, explore, my_competitions, profile
 ```
 
-> **Catatan `.env`:** file ini ikut ter-bundle sebagai asset saat build web,
-> sehingga hanya boleh berisi kredensial publik (URL project + publishable/anon
-> key). Jangan pernah menaruh secret rahasia di dalamnya.
+Fitur `my_competitions` memakai lapisan lengkap `data/` (repository + mock), `domain/`
+(model), dan `presentation/` (`screen/`, `widgets/`, `providers/`, `utils/`); fitur lain
+baru memiliki `presentation/screen/`.
+
+Halaman `auth` masih berupa file kosong dan belum direferensikan oleh route mana pun.
