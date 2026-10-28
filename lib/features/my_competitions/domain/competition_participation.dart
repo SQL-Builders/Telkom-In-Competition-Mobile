@@ -28,6 +28,48 @@ extension CompetitionModeX on CompetitionMode {
   };
 }
 
+/// Level/scope of a competition, shown on the Competition Detail screen.
+enum CompetitionLevel { regional, national, international }
+
+/// Display helpers for [CompetitionLevel].
+extension CompetitionLevelX on CompetitionLevel {
+  /// Human-readable label shown on the detail screen.
+  String get label => switch (this) {
+    CompetitionLevel.regional => 'Regional',
+    CompetitionLevel.national => 'National',
+    CompetitionLevel.international => 'International',
+  };
+}
+
+/// Participation format of a competition, shown on the Competition Detail
+/// screen.
+enum CompetitionFormat { individual, team }
+
+/// Display helpers for [CompetitionFormat].
+extension CompetitionFormatX on CompetitionFormat {
+  /// Human-readable label shown on the detail screen.
+  String get label => switch (this) {
+    CompetitionFormat.individual => 'Individual',
+    CompetitionFormat.team => 'Team',
+  };
+}
+
+/// Organizer-provided registration status of a competition.
+///
+/// This is the ORGANIZER-provided registration status of the competition
+/// itself, distinct from the personal [ParticipationStatus] of the signed-in
+/// user shown on the card.
+enum RegistrationStatus { open, closed }
+
+/// Display helpers for [RegistrationStatus].
+extension RegistrationStatusX on RegistrationStatus {
+  /// Human-readable label shown on the detail screen.
+  String get label => switch (this) {
+    RegistrationStatus.open => 'Open',
+    RegistrationStatus.closed => 'Closed',
+  };
+}
+
 /// Statuses counted as "active competitions".
 ///
 /// PRD v1.0 §7.4: Active = Planned + Preparing + Registered (Completed is
@@ -58,6 +100,15 @@ class CompetitionParticipation {
     this.mode,
     this.category,
     this.year,
+    this.description,
+    this.organizer,
+    this.teamSize,
+    this.prizePool,
+    this.prizeDescription,
+    this.registrationDeadline,
+    this.format,
+    this.level,
+    this.registrationStatus,
     this.isBookmarked = false,
   });
 
@@ -104,6 +155,45 @@ class CompetitionParticipation {
   /// `null` means unavailable; the card then hides the line.
   final int? year;
 
+  /// Competition description paragraph shown on the detail screen; `null` or
+  /// empty hides the section.
+  final String? description;
+
+  /// Name of the competition organizer, e.g. `Telkom University`; `null` when
+  /// unavailable and the line is hidden.
+  final String? organizer;
+
+  /// Free-text team size, e.g. `2–3 members`; `null` falls back to
+  /// `Individual` when [format] is individual, otherwise `N/A` (Competition
+  /// Detail).
+  final String? teamSize;
+
+  /// Free-text total prize pool shown on the detail screen, e.g.
+  /// `IDR 10,000,000`; `null` when no prize information is available.
+  final String? prizePool;
+
+  /// Free-text award breakdown shown on the detail screen; `null` when no
+  /// prize information is available.
+  final String? prizeDescription;
+
+  /// Registration deadline shown on the detail screen and used to derive the
+  /// registration status when [registrationStatus] is `null`; `null` when no
+  /// deadline is published.
+  final DateTime? registrationDeadline;
+
+  /// Format of the competition; `null` renders `N/A` (Competition Detail).
+  final CompetitionFormat? format;
+
+  /// Level/scope of the competition; `null` when unknown, and the line is
+  /// hidden.
+  final CompetitionLevel? level;
+
+  /// Organizer-provided registration status of the competition.
+  ///
+  /// When non-null it is the source of truth; otherwise the status is derived
+  /// from [registrationDeadline] via [registrationStatusAt].
+  final RegistrationStatus? registrationStatus;
+
   /// Whether the user bookmarked this competition.
   final bool isBookmarked;
 
@@ -124,7 +214,34 @@ class CompetitionParticipation {
       mode: mode,
       category: category,
       year: year,
+      description: description,
+      organizer: organizer,
+      teamSize: teamSize,
+      prizePool: prizePool,
+      prizeDescription: prizeDescription,
+      registrationDeadline: registrationDeadline,
+      format: format,
+      level: level,
+      registrationStatus: registrationStatus,
       isBookmarked: isBookmarked ?? this.isBookmarked,
     );
+  }
+
+  /// Registration status at [now]: the organizer-provided [registrationStatus]
+  /// wins when present; otherwise it is derived from [registrationDeadline]
+  /// (a deadline still in the future is open). Without either, registration is
+  /// treated as closed.
+  RegistrationStatus registrationStatusAt(DateTime now) {
+    final explicit = registrationStatus;
+    if (explicit != null) {
+      return explicit;
+    }
+    final deadline = registrationDeadline;
+    if (deadline == null) {
+      return RegistrationStatus.closed;
+    }
+    return deadline.isAfter(now)
+        ? RegistrationStatus.open
+        : RegistrationStatus.closed;
   }
 }

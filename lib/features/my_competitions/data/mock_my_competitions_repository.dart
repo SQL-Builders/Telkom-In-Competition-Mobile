@@ -19,7 +19,9 @@ import 'my_competitions_repository.dart';
 ///
 /// It seeds the PRD §12.2 example rows plus one added Completed row (so the
 /// active count is 3 and every status tab shows one card) and simulates
-/// network latency so loading states can be exercised.
+/// network latency so loading states can be exercised. The detail fields
+/// (description, organizer, team/prize/registration metadata) were added so
+/// the Competition Detail screen has realistic dummy data.
 class MockMyCompetitionsRepository implements MyCompetitionsRepository {
   /// Creates a mock repository.
   ///
@@ -93,7 +95,9 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
   /// seed so the UI's poster-placeholder path is exercised; `startDate` and
   /// `endDate` carry the competition execution dates. The added Completed row
   /// keeps every status tab populated. `category`/`year` were added so the
-  /// Update Status information card has data to display.
+  /// Update Status information card has data to display. The detail fields
+  /// (description, organizer, team/prize/registration metadata) were added so
+  /// the Competition Detail screen has realistic dummy data.
   static Map<String, CompetitionParticipation> _buildSeedParticipations() {
     return <String, CompetitionParticipation>{
       // Planned.
@@ -109,6 +113,12 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         mode: CompetitionMode.online,
         category: 'UI/UX Design',
         year: 2026,
+        description: 'Dummy competition data for prototype demonstration.',
+        organizer: 'Telkom University',
+        teamSize: '2–3 members',
+        registrationDeadline: DateTime(2026, 3, 28),
+        format: CompetitionFormat.team,
+        level: CompetitionLevel.national,
         isBookmarked: false,
       ),
       // Preparing — the bookmarked example row (PRD §12.2).
@@ -124,6 +134,16 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         mode: CompetitionMode.offline,
         category: 'Software Development',
         year: 2026,
+        description: 'Dummy competition data for prototype demonstration.',
+        organizer: 'Telkom University',
+        teamSize: '3–5 members',
+        prizePool: 'IDR 10,000,000',
+        prizeDescription:
+            '1st place IDR 5,000,000 • 2nd place IDR 3,000,000 • '
+            '3rd place IDR 2,000,000',
+        registrationDeadline: DateTime(2026, 11, 15),
+        format: CompetitionFormat.team,
+        level: CompetitionLevel.national,
         isBookmarked: true,
       ),
       // Registered.
@@ -139,6 +159,15 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         mode: CompetitionMode.hybrid,
         category: 'Innovation',
         year: 2026,
+        description: 'Dummy competition data for prototype demonstration.',
+        organizer: 'Telkom University',
+        prizePool: 'IDR 25,000,000',
+        prizeDescription:
+            '1st place IDR 15,000,000 • 2nd place IDR 6,000,000 • '
+            '3rd place IDR 4,000,000',
+        registrationDeadline: DateTime(2026, 9, 30),
+        format: CompetitionFormat.individual,
+        level: CompetitionLevel.international,
         isBookmarked: false,
       ),
       // Completed — added on top of the PRD §12.2 example rows so the
@@ -155,6 +184,11 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         mode: CompetitionMode.offline,
         category: 'Data Science',
         year: 2026,
+        organizer: 'Telkom University',
+        teamSize: '2 members',
+        registrationDeadline: DateTime(2026, 8, 10),
+        format: CompetitionFormat.team,
+        level: CompetitionLevel.national,
         isBookmarked: false,
       ),
     };

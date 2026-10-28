@@ -24,6 +24,17 @@ final appRouter = GoRouter(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
     ),
+    // Competition Detail spec §13: full-screen route pushed above the shell so
+    // the bottom action area is not covered by the bottom navigation. The
+    // screen resolves its participation from the controller by id (so it
+    // auto-refreshes after status/bookmark changes), hence no navigation extra.
+    GoRoute(
+      path: '/my-competitions/:competitionId',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => CompetitionDetailScreen(
+        competitionId: state.pathParameters['competitionId']!,
+      ),
+    ),
     // Update Status spec §9: full-screen route pushed above the shell so the
     // bottom action buttons are not covered by the bottom navigation. The
     // participation travels as the navigation extra; an unexpected extra type
@@ -64,14 +75,6 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/my-competitions',
               builder: (context, state) => const MyCompetitionsScreen(),
-              routes: [
-                GoRoute(
-                  path: ':competitionId',
-                  builder: (context, state) => CompetitionDetailScreen(
-                    competitionId: state.pathParameters['competitionId']!,
-                  ),
-                ),
-              ],
             ),
           ],
         ),

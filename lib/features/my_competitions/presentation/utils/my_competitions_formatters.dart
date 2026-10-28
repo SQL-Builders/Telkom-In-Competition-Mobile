@@ -69,3 +69,27 @@ String formatCompetitionDateRange(DateTime? start, DateTime? end) {
 /// `3 active competitions`.
 String activeCompetitionsLabel(int count) =>
     count == 1 ? '1 active competition' : '$count active competitions';
+
+/// Formats the time remaining until [deadline] for the detail screen.
+///
+/// Copy contract: null -> 'No deadline provided'; past-or-equal [now] ->
+/// 'Registration closed'; same calendar day -> 'Closes today'; next calendar
+/// day -> '1 day left'; otherwise `'<n> days left'`. PROVISIONAL copy.
+String formatTimeRemaining(DateTime? deadline, {required DateTime now}) {
+  if (deadline == null) {
+    return 'No deadline provided';
+  }
+  if (!deadline.isAfter(now)) {
+    return 'Registration closed';
+  }
+  final today = DateTime(now.year, now.month, now.day);
+  final deadlineDay = DateTime(deadline.year, deadline.month, deadline.day);
+  final days = deadlineDay.difference(today).inDays;
+  if (days <= 0) {
+    return 'Closes today';
+  }
+  if (days == 1) {
+    return '1 day left';
+  }
+  return '$days days left';
+}
