@@ -151,6 +151,7 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
           CompetitionTimelineItem(
             title: 'Registration Closes',
             date: DateTime(2026, 3, 28),
+            description: 'Team data must be complete.',
           ),
           CompetitionTimelineItem(
             title: 'Technical Briefing',

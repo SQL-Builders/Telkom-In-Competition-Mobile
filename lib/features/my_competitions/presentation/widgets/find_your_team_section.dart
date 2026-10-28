@@ -30,7 +30,7 @@ class FindYourTeamSection extends StatelessWidget {
           'Find Your Team',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
@@ -45,18 +45,18 @@ class FindYourTeamSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.warningLight,
+            color: AppColors.primaryLight,
             borderRadius: BorderRadius.circular(8),
           ),
           child: const Text(
             'FUTURE FEATURE — NOT REQUIRED FOR MVP',
             style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: AppColors.warning,
-              letterSpacing: 0.4,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+              letterSpacing: 0.5,
             ),
           ),
         ),
@@ -69,7 +69,7 @@ class FindYourTeamSection extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 14,
+                    vertical: 10,
                   ),
                   textStyle: const TextStyle(
                     fontSize: 13,
@@ -81,12 +81,14 @@ class FindYourTeamSection extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: OutlinedButton(
+              child: FilledButton(
                 onPressed: onActionTap,
-                style: OutlinedButton.styleFrom(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryLight,
+                  foregroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 14,
+                    vertical: 10,
                   ),
                   textStyle: const TextStyle(
                     fontSize: 13,
@@ -106,7 +108,7 @@ class FindYourTeamSection extends StatelessWidget {
           )
         else
           for (var index = 0; index < teams.length; index++) ...[
-            if (index > 0) const SizedBox(height: 12),
+            if (index > 0) const SizedBox(height: 10),
             _TeamPreviewCard(team: teams[index], onActionTap: onActionTap),
           ],
       ],
@@ -114,7 +116,7 @@ class FindYourTeamSection extends StatelessWidget {
   }
 }
 
-/// White team preview card with skills, member count and MVP action buttons.
+/// White team preview card with avatar, skills, member count and MVP actions.
 class _TeamPreviewCard extends StatelessWidget {
   const _TeamPreviewCard({required this.team, required this.onActionTap});
 
@@ -124,6 +126,7 @@ class _TeamPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final needs = team.needs;
+    final isFull = team.isFull;
 
     return Container(
       decoration: BoxDecoration(
@@ -131,110 +134,138 @@ class _TeamPreviewCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.border),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.person_outline_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      team.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Led by ${team.leaderName}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: isFull
+                      ? AppColors.surfaceSecondary
+                      : AppColors.successLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: Text(
-                  team.name,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
+                  isFull ? 'Full' : 'Open',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isFull ? AppColors.textSecondary : AppColors.success,
                   ),
                 ),
               ),
-              if (team.isFull) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSecondary,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Text(
-                    'Full',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            'Led by ${team.leaderName}',
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             team.description,
             style: const TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,
-              height: 1.45,
+              height: 1.4,
             ),
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'Skills',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final skill in team.skills)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSecondary,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Text(
-                    skill,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+          if (team.skills.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final skill in team.skills)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSecondary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      skill,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
-            'Team members: ${team.memberCount}/${team.maxMembers} members',
+            '${team.memberCount}/${team.maxMembers} members',
             style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
             ),
           ),
-          if (!team.isFull && needs != null) ...[
+          if (!isFull && needs != null) ...[
             const SizedBox(height: 4),
             Text(
               'Needs: $needs',
               style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ] else if (isFull) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Team complete',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -248,7 +279,7 @@ class _TeamPreviewCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 14,
+                      vertical: 10,
                     ),
                     textStyle: const TextStyle(
                       fontSize: 13,
@@ -258,15 +289,17 @@ class _TeamPreviewCard extends StatelessWidget {
                   child: const Text('View Team'),
                 ),
               ),
-              if (!team.isFull) ...[
-                const SizedBox(width: 12),
+              const SizedBox(width: 10),
+              if (isFull)
+                const Expanded(child: SizedBox.shrink())
+              else
                 Expanded(
                   child: FilledButton(
                     onPressed: onActionTap,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 14,
+                        vertical: 10,
                       ),
                       textStyle: const TextStyle(
                         fontSize: 13,
@@ -276,7 +309,6 @@ class _TeamPreviewCard extends StatelessWidget {
                     child: const Text('Request to Join'),
                   ),
                 ),
-              ],
             ],
           ),
         ],

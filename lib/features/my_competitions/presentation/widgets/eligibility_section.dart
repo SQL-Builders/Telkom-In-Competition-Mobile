@@ -21,11 +21,11 @@ class EligibilitySection extends StatelessWidget {
           'Eligibility & requirements',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (eligibility.isEmpty)
           const Text(
             'No eligibility requirements provided.',
@@ -33,7 +33,7 @@ class EligibilitySection extends StatelessWidget {
           )
         else
           for (var i = 0; i < eligibility.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
+            if (i > 0) const SizedBox(height: 8),
             _EligibilityRow(text: eligibility[i]),
           ],
       ],
@@ -53,7 +53,7 @@ class _EligibilityRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Icon(
-          Icons.check_circle_rounded,
+          Icons.check_circle_outline_rounded,
           size: 18,
           color: AppColors.success,
         ),

@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 /// Organizer section of the Competition Detail screen (spec §17).
 ///
 /// Missing organizer data falls back to explicit placeholder copy, and a logo
-/// URL that is absent or fails to load renders a neutral icon placeholder, so
-/// no organizer detail is ever invented.
+/// URL that is absent or fails to load renders the plain red institution icon,
+/// so no organizer detail is ever invented. Compact v3: a 16/w800 heading over
+/// the 12-padded bordered card.
 class OrganizerCard extends StatelessWidget {
   const OrganizerCard({
     super.key,
@@ -17,7 +18,7 @@ class OrganizerCard extends StatelessWidget {
   /// Organizer name; the name line is hidden when null/empty.
   final String? organizerName;
 
-  /// Organizer logo URL; null/empty or a load failure shows the placeholder.
+  /// Organizer logo URL; null/empty or a load failure shows the plain icon.
   final String? organizerLogoUrl;
 
   /// Organizer description; `null` shows the placeholder copy.
@@ -35,41 +36,53 @@ class OrganizerCard extends StatelessWidget {
           'Organizer',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.border),
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: logoUrl == null || logoUrl.isEmpty
-                      ? const _OrganizerLogoPlaceholder()
-                      : Image.network(
-                          logoUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const _OrganizerLogoPlaceholder(),
-                          loadingBuilder: (context, child, loadingProgress) =>
-                              loadingProgress == null
-                              ? child
-                              : const _OrganizerLogoPlaceholder(),
-                        ),
+              if (logoUrl == null || logoUrl.isEmpty)
+                const Icon(
+                  Icons.account_balance_rounded,
+                  size: 26,
+                  color: AppColors.primary,
+                )
+              else
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Image.network(
+                      logoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.account_balance_rounded,
+                        size: 26,
+                        color: AppColors.primary,
+                      ),
+                      loadingBuilder: (context, child, loadingProgress) =>
+                          loadingProgress == null
+                          ? child
+                          : const Icon(
+                              Icons.account_balance_rounded,
+                              size: 26,
+                              color: AppColors.primary,
+                            ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,21 +113,6 @@ class OrganizerCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Neutral 48x48 logo placeholder used when no image can be shown.
-class _OrganizerLogoPlaceholder extends StatelessWidget {
-  const _OrganizerLogoPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.surfaceSecondary,
-      child: Center(
-        child: Icon(Icons.business_rounded, size: 22, color: AppColors.muted),
-      ),
     );
   }
 }

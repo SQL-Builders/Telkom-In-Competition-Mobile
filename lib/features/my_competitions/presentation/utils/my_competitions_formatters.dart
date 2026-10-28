@@ -19,6 +19,24 @@ const List<String> _monthAbbreviations = [
   'Dec',
 ];
 
+/// English full month names used by the long date formatter below.
+///
+/// Hand-rolled because the app does not ship the `intl` package.
+const List<String> _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 /// Formats [date] as a short human-readable date, e.g. `5 Nov 2026`.
 ///
 /// Returns the `Date TBD` placeholder when [date] is `null` (placeholder copy
@@ -28,6 +46,18 @@ String formatCompetitionDate(DateTime? date) {
     return 'Date TBD';
   }
   final month = _monthAbbreviations[date.month - 1];
+  return '${date.day} $month ${date.year}';
+}
+
+/// Formats [date] as a long human-readable date, e.g. `1 March 2026`.
+///
+/// Returns the `Date TBD` placeholder when [date] is `null` (placeholder copy
+/// per PRD §9.6).
+String formatCompetitionDateLong(DateTime? date) {
+  if (date == null) {
+    return 'Date TBD';
+  }
+  final month = _monthNames[date.month - 1];
   return '${date.day} $month ${date.year}';
 }
 

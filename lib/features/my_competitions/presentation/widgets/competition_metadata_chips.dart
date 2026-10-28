@@ -35,7 +35,7 @@ class CompetitionMetadataChips extends StatelessWidget {
     final level = this.level;
 
     return Wrap(
-      spacing: 8,
+      spacing: 10,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
@@ -57,8 +57,8 @@ class CompetitionMetadataChips extends StatelessWidget {
         if (level != null)
           _MetadataChip(
             label: level.label,
-            background: AppColors.infoLight,
-            foreground: AppColors.info,
+            background: AppColors.primaryLight,
+            foreground: AppColors.primary,
           ),
         StatusBadge(status: personalStatus),
       ],

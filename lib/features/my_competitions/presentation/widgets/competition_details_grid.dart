@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 /// (spec §6.4).
 ///
 /// Unknown values render the neutral `N/A` placeholder; an individual format
-/// without an explicit team size shows `Individual` instead.
+/// without an explicit team size shows `Individual` instead. Each card keeps
+/// the compact horizontal layout of the DETAIL LOMBA reference: leading icon
+/// box, then the label and value stacked to its right.
 class CompetitionDetailsGrid extends StatelessWidget {
   const CompetitionDetailsGrid({
     super.key,
@@ -48,7 +50,7 @@ class CompetitionDetailsGrid extends StatelessWidget {
                 value: mode?.label ?? 'N/A',
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: _DetailCard(
                 icon: switch (format) {
@@ -62,20 +64,30 @@ class CompetitionDetailsGrid extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        _DetailCard(
-          icon: Icons.group_rounded,
-          label: 'Team size',
-          value:
-              teamSize ??
-              (format == CompetitionFormat.individual ? 'Individual' : 'N/A'),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _DetailCard(
+                icon: Icons.group_rounded,
+                label: 'Team size',
+                value:
+                    teamSize ??
+                    (format == CompetitionFormat.individual
+                        ? 'Individual'
+                        : 'N/A'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(child: SizedBox.shrink()),
+          ],
         ),
       ],
     );
   }
 }
 
-/// White bordered card with an icon box, a small label and a value.
+/// White bordered card with a leading icon box, a small label and a value.
 class _DetailCard extends StatelessWidget {
   const _DetailCard({
     required this.icon,
@@ -95,37 +107,44 @@ class _DetailCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.border),
       ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
+      padding: const EdgeInsets.all(12),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
               color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 20, color: AppColors.primary),
+            child: Icon(icon, size: 18, color: AppColors.primary),
           ),
-          const SizedBox(height: 10),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -29,6 +29,11 @@ import 'package:go_router/go_router.dart';
 /// bottom navigation (spec §13). The screen resolves its participation from
 /// the controller by id, so bookmark and status changes refresh the UI
 /// automatically. An unknown id falls back to a defensive "not found" state.
+///
+/// Compact v3 rhythm: every inter-section gap is 16, with a thin 1px section
+/// divider above About the competition, Eligibility & requirements, Important
+/// timeline, Find Your Team, Deadline reminder, View Saved Competitions, and
+/// Registration information (no divider above the Organizer card).
 class CompetitionDetailScreen extends ConsumerWidget {
   const CompetitionDetailScreen({super.key, required this.competitionId});
 
@@ -65,6 +70,13 @@ class CompetitionDetailScreen extends ConsumerWidget {
         }
 
         final description = participation.description;
+        final theme = participation.theme;
+        final hasAbout =
+            (description != null && description.isNotEmpty) ||
+            (theme != null && theme.isNotEmpty) ||
+            participation.objectives.isNotEmpty ||
+            participation.fields.isNotEmpty ||
+            participation.deliverables.isNotEmpty;
         final messenger = ScaffoldMessenger.of(context);
         final registrationStatus = participation.registrationStatusAt(
           DateTime.now(),
@@ -125,12 +137,12 @@ class CompetitionDetailScreen extends ConsumerWidget {
                           registrationStatus: registrationStatus,
                           personalStatus: participation.status,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         CompetitionOrganizerSection(
                           title: participation.title,
                           organizer: participation.organizer,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         CompetitionDetailsGrid(
                           mode: participation.mode,
                           format: participation.format,
@@ -141,31 +153,41 @@ class CompetitionDetailScreen extends ConsumerWidget {
                           prizePool: participation.prizePool,
                           prizeDescription: participation.prizeDescription,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         RegistrationDeadlineSection(
                           deadline: participation.registrationDeadline,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         CompetitionDateRows(
                           finalSubmissionDate:
                               participation.finalSubmissionDate,
                           competitionDate: participation.competitionDate,
                         ),
-                        const SizedBox(height: 20),
-                        AboutCompetitionSection(
-                          description: description,
-                          theme: participation.theme,
-                          objectives: participation.objectives,
-                          fields: participation.fields,
-                          deliverables: participation.deliverables,
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        if (hasAbout) ...[
+                          const _SectionDivider(),
+                          const SizedBox(height: 16),
+                          AboutCompetitionSection(
+                            description: description,
+                            theme: theme,
+                            objectives: participation.objectives,
+                            fields: participation.fields,
+                            deliverables: participation.deliverables,
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        const _SectionDivider(),
+                        const SizedBox(height: 16),
                         EligibilitySection(
                           eligibility: participation.eligibility,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        const _SectionDivider(),
+                        const SizedBox(height: 16),
                         CompetitionTimeline(timeline: participation.timeline),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        const _SectionDivider(),
+                        const SizedBox(height: 16),
                         FindYourTeamSection(
                           teams: participation.teamPreviews,
                           onActionTap: () => messenger.showSnackBar(
@@ -177,6 +199,8 @@ class CompetitionDetailScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        const _SectionDivider(),
+                        const SizedBox(height: 16),
                         DeadlineReminderCard(
                           onTap: () => messenger.showSnackBar(
                             const SnackBar(
@@ -186,7 +210,9 @@ class CompetitionDetailScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
+                        const _SectionDivider(),
+                        const SizedBox(height: 16),
                         SavedCompetitionsButton(
                           onTap: () => messenger.showSnackBar(
                             const SnackBar(
@@ -196,14 +222,16 @@ class CompetitionDetailScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         OrganizerCard(
                           organizerName: participation.organizer,
                           organizerLogoUrl: participation.organizerLogoUrl,
                           organizerDescription:
                               participation.organizerDescription,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        const _SectionDivider(),
+                        const SizedBox(height: 16),
                         RegistrationInformationSection(
                           registrationFee: participation.registrationFee,
                           registrationMethod: participation.registrationMethod,
@@ -285,4 +313,13 @@ class _NotFoundScaffold extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Thin 1px divider between detail sections (compact v3 rhythm).
+class _SectionDivider extends StatelessWidget {
+  const _SectionDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, thickness: 1, color: AppColors.border);
 }

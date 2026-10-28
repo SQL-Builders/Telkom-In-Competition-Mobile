@@ -24,7 +24,7 @@ class CompetitionTimeline extends StatelessWidget {
           'Important timeline',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
@@ -91,11 +91,25 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dotColor = isCompleted
-        ? AppColors.success
-        : isActive
-        ? AppColors.primary
-        : AppColors.borderStrong;
+    final BoxDecoration dotDecoration;
+    if (isCompleted) {
+      dotDecoration = const BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.success,
+      );
+    } else if (isActive) {
+      dotDecoration = const BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.primary,
+      );
+    } else {
+      // Upcoming events render as a hollow ring until they become active.
+      dotDecoration = BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.borderStrong, width: 2),
+      );
+    }
 
     return IntrinsicHeight(
       child: Row(
@@ -109,34 +123,31 @@ class _TimelineRow extends StatelessWidget {
                   width: 12,
                   height: 12,
                   margin: const EdgeInsets.only(top: 3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: dotColor,
-                  ),
+                  decoration: dotDecoration,
                 ),
                 if (!isLast)
                   Expanded(child: Container(width: 2, color: AppColors.border)),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 20),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     item.title,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    formatCompetitionDate(item.date),
+                    formatCompetitionDateLong(item.date),
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.muted,
@@ -150,7 +161,7 @@ class _TimelineRow extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
-                        height: 1.45,
+                        height: 1.4,
                       ),
                     ),
                   ],

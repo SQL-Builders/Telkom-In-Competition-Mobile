@@ -1,13 +1,15 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Gradient header of the Competition Detail screen (spec §5).
+/// Gradient header of the Competition Detail screen (spec §5), compact
+/// revision matching the DETAIL LOMBA reference.
 ///
 /// The red gradient covers the status-bar area because the header owns the
 /// top safe-area inset itself; the content sits below it. The action row
-/// holds the back button, the centered application name, and the bookmark
-/// button. The two translucent white circles are purely decorative and
-/// ignored by hit testing, and the title wraps over multiple lines instead of
+/// holds the back button, the left-aligned application name, and the
+/// bookmark button; both actions are rounded-square translucent buttons. The
+/// decorative layers are a filled circle and a stroked ring, both ignored by
+/// hit testing, and the title wraps over multiple lines instead of
 /// overflowing (spec §15).
 class CompetitionDetailHeader extends StatelessWidget {
   const CompetitionDetailHeader({
@@ -57,20 +59,34 @@ class CompetitionDetailHeader extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          const Positioned(
-            top: -50,
-            right: -40,
-            child: IgnorePointer(child: _DecorativeCircle(size: 150)),
+          Positioned(
+            top: -70,
+            right: -70,
+            child: IgnorePointer(
+              child: _DecorativeCircle(
+                size: 210,
+                color: AppColors.textOnPrimary.withValues(alpha: 0.07),
+              ),
+            ),
           ),
-          const Positioned(
-            bottom: 28,
-            right: 48,
-            child: IgnorePointer(child: _DecorativeCircle(size: 70)),
+          Positioned(
+            top: 10,
+            right: -110,
+            child: IgnorePointer(
+              child: _DecorativeCircle(
+                size: 190,
+                color: Colors.transparent,
+                border: Border.all(
+                  color: AppColors.textOnPrimary.withValues(alpha: 0.16),
+                  width: 1.5,
+                ),
+              ),
+            ),
           ),
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -84,19 +100,18 @@ class CompetitionDetailHeader extends StatelessWidget {
                           onTap: onBack,
                         ),
                       ),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Center(
-                          child: Text(
-                            'Telkom-In-Competition',
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textOnPrimary.withValues(
-                                alpha: 0.9,
-                              ),
+                        child: Text(
+                          'Telkom-In-Competition',
+                          textAlign: TextAlign.left,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textOnPrimary.withValues(
+                              alpha: 0.9,
                             ),
                           ),
                         ),
@@ -115,7 +130,7 @@ class CompetitionDetailHeader extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   if (category != null && category.isNotEmpty) ...[
                     Text(
                       category.toUpperCase(),
@@ -131,10 +146,10 @@ class CompetitionDetailHeader extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 26,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textOnPrimary,
-                      height: 1.2,
+                      height: 1.15,
                     ),
                   ),
                   if (year != null) ...[
@@ -163,7 +178,7 @@ class CompetitionDetailHeader extends StatelessWidget {
   }
 }
 
-/// Circular translucent header action (back / bookmark).
+/// Rounded-square translucent header action (back / bookmark).
 class _HeaderActionButton extends StatelessWidget {
   const _HeaderActionButton({required this.icon, required this.onTap});
 
@@ -180,7 +195,7 @@ class _HeaderActionButton extends StatelessWidget {
         height: 44,
         decoration: BoxDecoration(
           color: AppColors.textOnPrimary.withValues(alpha: 0.16),
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(icon, color: AppColors.textOnPrimary, size: 20),
       ),
@@ -188,11 +203,14 @@ class _HeaderActionButton extends StatelessWidget {
   }
 }
 
-/// Translucent white circle used as header decoration.
+/// Translucent header decoration: a filled circle when [color] is set, or a
+/// stroked ring when [border] is set.
 class _DecorativeCircle extends StatelessWidget {
-  const _DecorativeCircle({required this.size});
+  const _DecorativeCircle({required this.size, this.color, this.border});
 
   final double size;
+  final Color? color;
+  final BoxBorder? border;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +218,8 @@ class _DecorativeCircle extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.textOnPrimary.withValues(alpha: 0.10),
+        color: color,
+        border: border,
         shape: BoxShape.circle,
       ),
     );

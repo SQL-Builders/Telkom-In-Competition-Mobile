@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 ///
 /// Both values derive from [deadline] at build time via the shared formatters:
 /// a missing deadline renders `Date TBD` / `No deadline provided` rather than
-/// a hardcoded string.
+/// a hardcoded string. The two cards sit side by side with equal heights, as
+/// in the DETAIL LOMBA reference, and their values wrap instead of being
+/// clipped on narrow screens.
 class RegistrationDeadlineSection extends StatelessWidget {
   const RegistrationDeadlineSection({super.key, this.deadline});
 
@@ -24,28 +26,39 @@ class RegistrationDeadlineSection extends StatelessWidget {
           'Registration & deadline',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
-        const SizedBox(height: 12),
-        _DeadlineInfoCard(
-          icon: Icons.calendar_today_rounded,
-          label: 'Registration deadline',
-          value: formatCompetitionDate(deadline),
-        ),
-        const SizedBox(height: 12),
-        _DeadlineInfoCard(
-          icon: Icons.schedule_rounded,
-          label: 'Time remaining',
-          value: formatTimeRemaining(deadline, now: DateTime.now()),
+        const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _DeadlineInfoCard(
+                  icon: Icons.calendar_today_rounded,
+                  label: 'Registration deadline',
+                  value: formatCompetitionDate(deadline),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _DeadlineInfoCard(
+                  icon: Icons.schedule_rounded,
+                  label: 'Time remaining',
+                  value: formatTimeRemaining(deadline, now: DateTime.now()),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-/// White bordered info card with an icon box, a label and a value.
+/// White bordered info card with a leading icon box, a label and a value.
 class _DeadlineInfoCard extends StatelessWidget {
   const _DeadlineInfoCard({
     required this.icon,
@@ -65,20 +78,20 @@ class _DeadlineInfoCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.border),
       ),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
               color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 20, color: AppColors.primary),
+            child: Icon(icon, size: 18, color: AppColors.primary),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,7 +99,7 @@ class _DeadlineInfoCard extends StatelessWidget {
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppColors.muted,
                   ),
@@ -95,7 +108,7 @@ class _DeadlineInfoCard extends StatelessWidget {
                 Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink,
                   ),

@@ -29,12 +29,12 @@ class CompetitionOrganizerSection extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         if (organizer != null && organizer.isNotEmpty)
           Text.rich(
             TextSpan(

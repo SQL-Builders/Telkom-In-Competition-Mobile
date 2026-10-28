@@ -51,49 +51,49 @@ class AboutCompetitionSection extends StatelessWidget {
           'About the competition',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
         if (hasDescription) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             description,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               color: AppColors.textSecondary,
-              height: 1.5,
+              height: 1.45,
             ),
           ),
         ],
         if (hasTheme) ...[
-          const SizedBox(height: 12),
-          const Text('Theme / Challenge', style: _headingStyle),
+          const SizedBox(height: 10),
+          const Text('Theme / challenge', style: _headingStyle),
           const SizedBox(height: 6),
           Text(
             theme,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               color: AppColors.textSecondary,
-              height: 1.5,
+              height: 1.45,
             ),
           ),
         ],
         if (objectives.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const Text('Objectives', style: _headingStyle),
           const SizedBox(height: 8),
           ..._bulletRows(objectives),
         ],
         if (fields.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const Text('Fields', style: _headingStyle),
           const SizedBox(height: 8),
           ..._bulletRows(fields),
         ],
         if (deliverables.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text('Required Deliverables', style: _headingStyle),
+          const SizedBox(height: 10),
+          const Text('Required deliverables', style: _headingStyle),
           const SizedBox(height: 8),
           ..._bulletRows(deliverables),
         ],
@@ -119,7 +119,7 @@ const TextStyle _headingStyle = TextStyle(
   color: AppColors.ink,
 );
 
-/// Dot + text bullet row of the about section.
+/// Indented plain-text row of the about section lists.
 class _BulletRow extends StatelessWidget {
   const _BulletRow({required this.text});
 
@@ -127,30 +127,16 @@ class _BulletRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 5,
-          height: 5,
-          margin: const EdgeInsets.only(top: 6),
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.primary,
-          ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 16),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.textSecondary,
+          height: 1.45,
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-              height: 1.45,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
