@@ -133,6 +133,8 @@ void main() {
       expect(updated.startDate, DateTime(2026, 11, 10));
       expect(updated.endDate, DateTime(2026, 11, 12));
       expect(updated.mode, CompetitionMode.online);
+      expect(updated.category, 'UI/UX Design');
+      expect(updated.year, 2026);
       expect(updated.isBookmarked, isFalse);
       expect(
         participations.where((p) => p.status == ParticipationStatus.completed),
