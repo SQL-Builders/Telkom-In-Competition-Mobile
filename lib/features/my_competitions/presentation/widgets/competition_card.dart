@@ -1,6 +1,8 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/utils/my_competitions_formatters.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_poster.dart';
+import 'package:app/features/my_competitions/presentation/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 
 /// Summarizes a single competition participation (PRD §7.6).
@@ -38,7 +40,7 @@ class CompetitionCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Poster(posterUrl: participation.posterUrl),
+              CompetitionPoster(posterUrl: participation.posterUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -46,7 +48,7 @@ class CompetitionCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        _StatusBadge(status: participation.status),
+                        StatusBadge(status: participation.status),
                         const Spacer(),
                         IconButton(
                           onPressed: onToggleBookmark,
@@ -105,103 +107,6 @@ class CompetitionCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Competition poster with a layout-safe placeholder when the url is missing
-/// or empty or the image fails to load (PRD §7.6.A, §9.3/§14.5).
-class _Poster extends StatelessWidget {
-  const _Poster({required this.posterUrl});
-
-  final String? posterUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = posterUrl;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: 64,
-        height: 64,
-        child: url == null || url.isEmpty
-            ? const _PosterPlaceholder()
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    const _PosterPlaceholder(),
-                loadingBuilder: (context, child, loadingProgress) =>
-                    loadingProgress == null
-                    ? child
-                    : const _PosterPlaceholder(),
-              ),
-      ),
-    );
-  }
-}
-
-class _PosterPlaceholder extends StatelessWidget {
-  const _PosterPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.surfaceSecondary,
-      child: Center(
-        child: Icon(
-          Icons.emoji_events_outlined,
-          color: AppColors.muted,
-          size: 28,
-        ),
-      ),
-    );
-  }
-}
-
-/// Status pill for the card (PRD §7.6.B/§11.2).
-///
-/// The color mapping is PROVISIONAL: it reuses the existing semantic tokens
-/// until the final per-status palette is confirmed by the design/Update
-/// Status PRD.
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-
-  final ParticipationStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final (foreground, background) = switch (status) {
-      ParticipationStatus.planned => (AppColors.info, AppColors.infoLight),
-      ParticipationStatus.preparing => (
-        AppColors.warning,
-        AppColors.warningLight,
-      ),
-      ParticipationStatus.registered => (
-        AppColors.primary,
-        AppColors.primaryLight,
-      ),
-      ParticipationStatus.completed => (
-        AppColors.success,
-        AppColors.successLight,
-      ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Text(
-        status.label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: foreground,
         ),
       ),
     );

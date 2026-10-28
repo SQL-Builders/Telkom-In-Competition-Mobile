@@ -5,7 +5,6 @@ import 'package:app/features/my_competitions/presentation/widgets/competition_ca
 import 'package:app/features/my_competitions/presentation/widgets/competition_empty_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_filter_tabs.dart';
-import 'package:app/features/my_competitions/presentation/widgets/update_status_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,39 +92,22 @@ class MyCompetitionsScreen extends ConsumerWidget {
                               },
                               onUpdateStatus: () async {
                                 final messenger = ScaffoldMessenger.of(context);
-                                final controller = ref.read(
-                                  myCompetitionsControllerProvider.notifier,
-                                );
-                                final newStatus = await showUpdateStatusSheet(
-                                  context,
-                                  currentStatus: participation.status,
-                                );
-                                if (newStatus == null ||
-                                    newStatus == participation.status) {
+                                final updatedStatus = await context
+                                    .push<ParticipationStatus>(
+                                      '/my-competitions/${Uri.encodeComponent(participation.competitionId)}/update-status',
+                                      extra: participation,
+                                    );
+                                if (updatedStatus == null) {
                                   return;
                                 }
-                                try {
-                                  await controller.updateStatus(
-                                    participation.id,
-                                    newStatus,
-                                  );
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Status updated to ${newStatus.label}.',
-                                      ),
+                                messenger.hideCurrentSnackBar();
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Status updated to ${updatedStatus.label}.',
                                     ),
-                                  );
-                                } catch (_) {
-                                  // PROVISIONAL: copy not specified in the PRD
-                                  messenger.showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not update status. Please try again.',
-                                      ),
-                                    ),
-                                  );
-                                }
+                                  ),
+                                );
                               },
                             );
                           },

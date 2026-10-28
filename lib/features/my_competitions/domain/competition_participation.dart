@@ -42,6 +42,8 @@ const Set<ParticipationStatus> activeParticipationStatuses = {
 ///
 /// Fields follow the participation data requirements of PRD v1.0 §12.1;
 /// [startDate] and [endDate] are the competition execution dates (§9.6).
+/// The Update Status information card displays [category], [year] and the
+/// current [status] from this record (Update Status spec §4).
 class CompetitionParticipation {
   /// Creates a participation record.
   const CompetitionParticipation({
@@ -54,6 +56,8 @@ class CompetitionParticipation {
     this.startDate,
     this.endDate,
     this.mode,
+    this.category,
+    this.year,
     this.isBookmarked = false,
   });
 
@@ -92,6 +96,14 @@ class CompetitionParticipation {
   /// Execution mode of the competition; `null` when unknown/not provided.
   final CompetitionMode? mode;
 
+  /// Category of the competition, shown on the Update Status information
+  /// card. `null` means unavailable; the card then hides the line.
+  final String? category;
+
+  /// Year of the competition, shown on the Update Status information card.
+  /// `null` means unavailable; the card then hides the line.
+  final int? year;
+
   /// Whether the user bookmarked this competition.
   final bool isBookmarked;
 
@@ -110,6 +122,8 @@ class CompetitionParticipation {
       startDate: startDate,
       endDate: endDate,
       mode: mode,
+      category: category,
+      year: year,
       isBookmarked: isBookmarked ?? this.isBookmarked,
     );
   }

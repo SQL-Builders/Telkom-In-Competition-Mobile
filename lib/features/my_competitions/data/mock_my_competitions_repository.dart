@@ -92,7 +92,8 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
   /// REST integration (PRD §13.3). `posterUrl` is intentionally `''` for every
   /// seed so the UI's poster-placeholder path is exercised; `startDate` and
   /// `endDate` carry the competition execution dates. The added Completed row
-  /// keeps every status tab populated.
+  /// keeps every status tab populated. `category`/`year` were added so the
+  /// Update Status information card has data to display.
   static Map<String, CompetitionParticipation> _buildSeedParticipations() {
     return <String, CompetitionParticipation>{
       // Planned.
@@ -106,6 +107,8 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         startDate: DateTime(2026, 11, 10),
         endDate: DateTime(2026, 11, 12),
         mode: CompetitionMode.online,
+        category: 'UI/UX Design',
+        year: 2026,
         isBookmarked: false,
       ),
       // Preparing — the bookmarked example row (PRD §12.2).
@@ -119,6 +122,8 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         startDate: DateTime(2026, 11, 20),
         endDate: DateTime(2026, 11, 22),
         mode: CompetitionMode.offline,
+        category: 'Software Development',
+        year: 2026,
         isBookmarked: true,
       ),
       // Registered.
@@ -132,6 +137,8 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         startDate: DateTime(2026, 10, 15),
         endDate: DateTime(2026, 10, 17),
         mode: CompetitionMode.hybrid,
+        category: 'Innovation',
+        year: 2026,
         isBookmarked: false,
       ),
       // Completed — added on top of the PRD §12.2 example rows so the
@@ -146,6 +153,8 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
         startDate: DateTime(2026, 9, 5),
         endDate: DateTime(2026, 9, 7),
         mode: CompetitionMode.offline,
+        category: 'Data Science',
+        year: 2026,
         isBookmarked: false,
       ),
     };
