@@ -12,8 +12,10 @@
 ///   on a single frame, before the repository completes.
 /// * Navigation tests build a *local* [GoRouter] instead of the app's global
 ///   `appRouter`, which boots at `/splash` and leaves a pending 3-second timer.
+///   The local router mirrors the production root navigator so the full-screen
+///   update-status route is pushed above the list, exactly like the app does.
 /// * Assertions use the PRD copy verbatim; finders are scoped to a single
-///   [CompetitionCard] or [UpdateStatusSheet] whenever a string such as
+///   [CompetitionCard] or [UpdateStatusScreen] whenever a string such as
 ///   "Planned" or "Update Status" appears in more than one place.
 /// * Fixtures follow the PRD v1.0 participation contract (`title`, nullable
 ///   `startDate`, optional `endDate`, nullable-or-empty `posterUrl`); no
@@ -27,8 +29,12 @@ import 'package:app/features/my_competitions/domain/competition_participation.da
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
+import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_card.dart';
-import 'package:app/features/my_competitions/presentation/widgets/update_status_sheet.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_information_card.dart';
+import 'package:app/features/my_competitions/presentation/widgets/status_disclaimer.dart';
+import 'package:app/features/my_competitions/presentation/widgets/status_selection_card.dart';
+import 'package:app/features/my_competitions/presentation/widgets/update_status_bottom_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +54,7 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
     this.throwOnSetBookmark = false,
     this.throwOnUpdateStatus = false,
     this.setBookmarkGate,
+    this.updateStatusGate,
   }) : _items = List<CompetitionParticipation>.of(items);
 
   /// Delay applied to every [fetchParticipations] call.
@@ -76,6 +83,16 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
   /// flight (PRD v1.0 §9.8). Tests must always complete the gate.
   final Completer<void>? setBookmarkGate;
 
+  /// Optional gate for [updateStatus]: when set, the call stays pending until
+  /// the completer completes (instead of waiting [mutationLatency]) and the
+  /// in-memory list is only mutated afterwards. Tests must always complete the
+  /// gate before the test ends.
+  final Completer<void>? updateStatusGate;
+
+  /// Number of [updateStatus] calls received, incremented before the write is
+  /// attempted so a failed save is counted too.
+  int updateStatusCallCount = 0;
+
   final List<CompetitionParticipation> _items;
 
   /// Ordered log of repository calls, e.g. `setBookmark:participation-1:true`.
@@ -102,7 +119,13 @@ class FakeMyCompetitionsRepository implements MyCompetitionsRepository {
     ParticipationStatus newStatus,
   ) async {
     calls.add('updateStatus:$participationId:${newStatus.name}');
-    await Future<void>.delayed(mutationLatency);
+    updateStatusCallCount++;
+    final gate = updateStatusGate;
+    if (gate != null) {
+      await gate.future;
+    } else {
+      await Future<void>.delayed(mutationLatency);
+    }
     if (throwOnUpdateStatus) {
       throw StateError('Simulated status update failure');
     }
@@ -154,6 +177,8 @@ CompetitionParticipation _participation({
   DateTime? endDate,
   CompetitionMode? mode,
   String? posterUrl,
+  String? category,
+  int? year,
   bool isBookmarked = false,
 }) {
   return CompetitionParticipation(
@@ -166,13 +191,17 @@ CompetitionParticipation _participation({
     startDate: startDate,
     endDate: endDate,
     mode: mode,
+    category: category,
+    year: year,
     isBookmarked: isBookmarked,
   );
 }
 
 /// Four participations, one per status: active count is 3 and every status tab
-/// shows exactly one card. Only the completed one is bookmarked. The seed
-/// fixture carries no `endDate`; date-range cases use `_plannedWithDateRange()`.
+/// shows exactly one card. Only the completed one is bookmarked. `category`
+/// and `year` mirror the product seed so the Update Status information card
+/// has data to show. The seed fixture carries no `endDate`; date-range cases
+/// use `_plannedWithDateRange()`.
 List<CompetitionParticipation> _seedParticipations() {
   return <CompetitionParticipation>[
     _participation(
@@ -182,6 +211,8 @@ List<CompetitionParticipation> _seedParticipations() {
       status: ParticipationStatus.planned,
       startDate: DateTime(2026, 11, 5),
       mode: CompetitionMode.online,
+      category: 'UI/UX Design',
+      year: 2026,
     ),
     _participation(
       id: 'participation-2',
@@ -190,6 +221,8 @@ List<CompetitionParticipation> _seedParticipations() {
       status: ParticipationStatus.preparing,
       startDate: DateTime(2026, 12, 1),
       mode: CompetitionMode.offline,
+      category: 'Software Development',
+      year: 2026,
     ),
     _participation(
       id: 'participation-3',
@@ -198,6 +231,8 @@ List<CompetitionParticipation> _seedParticipations() {
       status: ParticipationStatus.registered,
       startDate: DateTime(2027, 1, 20),
       mode: CompetitionMode.hybrid,
+      category: 'Innovation',
+      year: 2026,
     ),
     _participation(
       id: 'participation-4',
@@ -205,6 +240,8 @@ List<CompetitionParticipation> _seedParticipations() {
       title: 'Delta Datathon',
       status: ParticipationStatus.completed,
       startDate: DateTime(2026, 8, 10),
+      category: 'Data Science',
+      year: 2026,
       isBookmarked: true,
     ),
   ];
@@ -292,18 +329,33 @@ List<CompetitionParticipation> _manyPlanned() {
   ];
 }
 
-/// Local router mirroring the app's "My Competitions" branch.
+/// Local router mirroring the app's "My Competitions" branch, including the
+/// full-screen update-status route pushed above the list through the root
+/// navigator key (as production `router.dart` does).
 ///
 /// The global `appRouter` is deliberately avoided: it starts at `/splash` and
 /// schedules a 3-second timer that would keep `pumpAndSettle` busy.
 GoRouter _testRouter() {
+  final rootKey = GlobalKey<NavigatorState>(debugLabel: 'test-root');
+
   return GoRouter(
+    navigatorKey: rootKey,
     initialLocation: '/',
     routes: <RouteBase>[
       GoRoute(
         path: '/',
         builder: (BuildContext context, GoRouterState state) =>
             const MyCompetitionsScreen(),
+      ),
+      GoRoute(
+        path: '/my-competitions/:competitionId/update-status',
+        parentNavigatorKey: rootKey,
+        builder: (BuildContext context, GoRouterState state) {
+          final extra = state.extra;
+          return UpdateStatusScreen(
+            participation: extra is CompetitionParticipation ? extra : null,
+          );
+        },
       ),
       GoRoute(
         path: '/my-competitions/:competitionId',
@@ -334,7 +386,7 @@ Future<void> _pumpScreen(
 }
 
 /// Pumps the screen under test inside a [MaterialApp.router] driven by a local
-/// router, so card taps can push the detail route.
+/// router, so card taps can push the detail and update-status routes.
 Future<void> _pumpScreenWithRouter(
   WidgetTester tester, {
   required MyCompetitionsRepository repository,
@@ -364,6 +416,37 @@ Finder _chipFor(String label) => find.widgetWithText(ChoiceChip, label);
 /// Finds the bookmark [IconButton] inside [card].
 Finder _bookmarkButtonIn(Finder card) =>
     find.descendant(of: card, matching: find.byTooltip('Bookmark'));
+
+/// Pushes the full-screen Update Status route for the card titled [title].
+Future<void> _openUpdateStatus(
+  WidgetTester tester, {
+  required String title,
+}) async {
+  await tester.tap(
+    find.descendant(of: _cardFor(title), matching: find.text('Update Status')),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The Save action inside the pinned [UpdateStatusBottomActions] bar.
+Finder _saveButton() => find.descendant(
+  of: find.byType(UpdateStatusBottomActions),
+  matching: find.byType(FilledButton),
+);
+
+/// Finds the [StatusSelectionCard] carrying [label], e.g. `Completed`.
+Finder _statusOption(String label) =>
+    find.widgetWithText(StatusSelectionCard, label);
+
+/// Selects the status card carrying [label], scrolling it into view first
+/// (the option list can extend below the fold on a phone-sized viewport).
+Future<void> _selectStatus(WidgetTester tester, String label) async {
+  final option = _statusOption(label);
+  await tester.ensureVisible(option);
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('AppBar shows "My Competitions"', (WidgetTester tester) async {
@@ -755,29 +838,42 @@ void main() {
     },
   );
 
-  testWidgets('Update Status sheet updates the status and empties the tab', (
-    WidgetTester tester,
-  ) async {
-    final repository = FakeMyCompetitionsRepository(
-      items: _seedParticipations(),
-    );
-    await _pumpScreen(tester, repository: repository);
-    await tester.pumpAndSettle();
-
-    await tester.tap(
-      find.descendant(
-        of: _cardFor('Alpha Hackathon'),
-        matching: find.text('Update Status'),
-      ),
+  testWidgets('tapping Update Status pushes the full-screen route with that '
+      "competition's info", (WidgetTester tester) async {
+    await _pumpScreenWithRouter(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: _seedParticipations()),
+      router: _testRouter(),
     );
     await tester.pumpAndSettle();
 
-    final sheet = find.byType(UpdateStatusSheet);
-    expect(sheet, findsOneWidget);
+    await _openUpdateStatus(tester, title: 'Alpha Hackathon');
+
+    // The provisional bottom sheet is gone: the flow is a full screen.
+    expect(find.byType(UpdateStatusScreen), findsOneWidget);
+    expect(find.text('Choose a status'), findsOneWidget);
+
+    // The information card shows the tapped competition's own data.
+    final infoCard = find.byType(CompetitionInformationCard);
+    expect(infoCard, findsOneWidget);
+    for (final value in <String>['Alpha Hackathon', 'UI/UX Design', '2026']) {
+      expect(
+        find.descendant(of: infoCard, matching: find.text(value)),
+        findsOneWidget,
+        reason: 'missing info-card value $value',
+      );
+    }
     expect(
-      find.descendant(of: sheet, matching: find.text('Update Status')),
+      find.descendant(of: infoCard, matching: find.text('Current Status')),
       findsOneWidget,
     );
+    expect(
+      find.descendant(of: infoCard, matching: find.text('Beta Bootcamp')),
+      findsNothing,
+    );
+
+    // All four statuses are offered and only the current one starts
+    // selected.
     for (final label in <String>[
       'Planned',
       'Preparing',
@@ -785,53 +881,212 @@ void main() {
       'Completed',
     ]) {
       expect(
-        find.descendant(of: sheet, matching: find.text(label)),
+        _statusOption(label),
         findsOneWidget,
-        reason: 'missing sheet option $label',
+        reason: 'missing status option $label',
+      );
+    }
+    expect(
+      tester.widget<StatusSelectionCard>(_statusOption('Planned')).selected,
+      isTrue,
+    );
+    for (final label in <String>['Preparing', 'Registered', 'Completed']) {
+      expect(
+        tester.widget<StatusSelectionCard>(_statusOption(label)).selected,
+        isFalse,
+        reason: '$label must not start selected',
       );
     }
 
-    // Only the current status row carries the check icon.
-    expect(
-      find.descendant(of: sheet, matching: find.byIcon(Icons.check_rounded)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.descendant(of: sheet, matching: find.text('Planned')),
-          matching: find.byType(ListTile),
-        ),
-        matching: find.byIcon(Icons.check_rounded),
-      ),
-      findsOneWidget,
-    );
-
-    await tester.tap(
-      find.descendant(of: sheet, matching: find.text('Completed')),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(UpdateStatusSheet), findsNothing);
-    expect(find.text('Status updated to Completed.'), findsOneWidget);
-    expect(
-      repository.calls,
-      contains('updateStatus:participation-1:completed'),
-    );
-    expect(
-      find.text('No competitions found in this category.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Explore competitions to start your journey.'),
-      findsOneWidget,
-    );
-
-    // Let the SnackBar auto-dismiss so no timer outlives the test.
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-    expect(find.text('Status updated to Completed.'), findsNothing);
+    expect(find.text(StatusDisclaimer.text), findsOneWidget);
   });
+
+  testWidgets(
+    'Update Status screen saves the status and empties the Planned tab',
+    (WidgetTester tester) async {
+      final repository = FakeMyCompetitionsRepository(
+        items: _seedParticipations(),
+      );
+      await _pumpScreenWithRouter(
+        tester,
+        repository: repository,
+        router: _testRouter(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 active competitions'), findsOneWidget);
+
+      await _openUpdateStatus(tester, title: 'Alpha Hackathon');
+      await _selectStatus(tester, 'Completed');
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
+      await tester.pumpAndSettle();
+
+      // Back on My Competitions with the confirmation snackbar.
+      expect(find.byType(UpdateStatusScreen), findsNothing);
+      expect(find.text('Status updated to Completed.'), findsOneWidget);
+      expect(
+        repository.calls,
+        contains('updateStatus:participation-1:completed'),
+      );
+      expect(repository.updateStatusCallCount, 1);
+
+      // The summary and the chip counts reflect the persisted change.
+      expect(find.text('2 active competitions'), findsOneWidget);
+      expect(_chipFor('Planned (0)'), findsOneWidget);
+      expect(_chipFor('Completed (2)'), findsOneWidget);
+
+      // The still-selected Planned tab is now empty.
+      expect(find.byType(CompetitionCard), findsNothing);
+      expect(
+        find.text('No competitions found in this category.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Explore competitions to start your journey.'),
+        findsOneWidget,
+      );
+
+      // The moved card lives on in the Completed tab, next to the completed
+      // card that was already there.
+      await tester.tap(_chipFor('Completed (2)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CompetitionCard), findsNWidgets(2));
+      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(find.text('Delta Datathon'), findsOneWidget);
+
+      // Let the SnackBar auto-dismiss so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Status updated to Completed.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Save Changes stays disabled until the selection differs from the current '
+    'status',
+    (WidgetTester tester) async {
+      final repository = FakeMyCompetitionsRepository(items: _plannedOnly());
+      await _pumpScreenWithRouter(
+        tester,
+        repository: repository,
+        router: _testRouter(),
+      );
+      await tester.pumpAndSettle();
+
+      await _openUpdateStatus(tester, title: 'Alpha Hackathon');
+
+      // Exactly one FilledButton on screen: the Save action of the pinned
+      // bottom bar (Cancel is an OutlinedButton).
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(_saveButton(), findsOneWidget);
+      expect(tester.widget<FilledButton>(_saveButton()).onPressed, isNull);
+
+      // Re-selecting the current status keeps Save disabled...
+      await _selectStatus(tester, 'Planned');
+      expect(tester.widget<FilledButton>(_saveButton()).onPressed, isNull);
+
+      // ...while choosing a different status enables it.
+      await _selectStatus(tester, 'Preparing');
+      expect(tester.widget<FilledButton>(_saveButton()).onPressed, isNotNull);
+
+      // Selecting alone must not hit the repository.
+      expect(repository.updateStatusCallCount, 0);
+    },
+  );
+
+  testWidgets(
+    'status failure keeps the screen open, shows a snackbar and leaves the '
+    'item in the Planned tab',
+    (WidgetTester tester) async {
+      final repository = FakeMyCompetitionsRepository(
+        items: _plannedOnly(),
+        throwOnUpdateStatus: true,
+      );
+      await _pumpScreenWithRouter(
+        tester,
+        repository: repository,
+        router: _testRouter(),
+      );
+      await tester.pumpAndSettle();
+
+      await _openUpdateStatus(tester, title: 'Alpha Hackathon');
+      await _selectStatus(tester, 'Completed');
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
+      await tester.pumpAndSettle();
+
+      // The screen stays open, reports the failure in place and keeps the
+      // selection so the save can be retried.
+      expect(find.byType(UpdateStatusScreen), findsOneWidget);
+      expect(
+        find.text('Could not update status. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Status updated to Completed.'), findsNothing);
+      expect(repository.updateStatusCallCount, 1);
+      expect(
+        tester.widget<StatusSelectionCard>(_statusOption('Completed')).selected,
+        isTrue,
+      );
+
+      // Leaving discards nothing: the item is still in the Planned tab.
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UpdateStatusScreen), findsNothing);
+      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(_chipFor('Planned (1)'), findsOneWidget);
+      expect(_chipFor('Completed (0)'), findsOneWidget);
+      expect(find.text('1 active competition'), findsOneWidget);
+      expect(repository.updateStatusCallCount, 1);
+
+      // Let the SnackBar auto-dismiss so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not update status. Please try again.'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'leaving the Update Status screen without saving discards the selection',
+    (WidgetTester tester) async {
+      final repository = FakeMyCompetitionsRepository(items: _plannedOnly());
+      await _pumpScreenWithRouter(
+        tester,
+        repository: repository,
+        router: _testRouter(),
+      );
+      await tester.pumpAndSettle();
+
+      // System back: nothing is saved and no snackbar is shown.
+      await _openUpdateStatus(tester, title: 'Alpha Hackathon');
+      await _selectStatus(tester, 'Completed');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UpdateStatusScreen), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(_chipFor('Planned (1)'), findsOneWidget);
+      expect(repository.updateStatusCallCount, 0);
+
+      // The Cancel button behaves the same way.
+      await _openUpdateStatus(tester, title: 'Alpha Hackathon');
+      await _selectStatus(tester, 'Completed');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UpdateStatusScreen), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(_chipFor('Planned (1)'), findsOneWidget);
+      expect(repository.updateStatusCallCount, 0);
+    },
+  );
 
   testWidgets('empty state for a status without competitions (PRD §12.2)', (
     WidgetTester tester,
@@ -992,174 +1247,6 @@ void main() {
     expect(find.byType(CompetitionCard), findsNothing);
     expect(find.byIcon(Icons.emoji_events_outlined), findsOneWidget);
   });
-
-  testWidgets('selecting the current status in the sheet is a no-op', (
-    WidgetTester tester,
-  ) async {
-    final repository = FakeMyCompetitionsRepository(items: _plannedOnly());
-    await _pumpScreen(tester, repository: repository);
-    await tester.pumpAndSettle();
-
-    await tester.tap(
-      find.descendant(
-        of: _cardFor('Alpha Hackathon'),
-        matching: find.text('Update Status'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final sheet = find.byType(UpdateStatusSheet);
-    expect(sheet, findsOneWidget);
-
-    // Tap the ListTile carrying the CURRENT status ('Planned'); scoped to the
-    // sheet so the card badge and the 'Planned (1)' chip cannot match.
-    await tester.tap(
-      find.descendant(
-        of: sheet,
-        matching: find.widgetWithText(ListTile, 'Planned'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(UpdateStatusSheet), findsNothing);
-    expect(
-      repository.calls.where((call) => call.startsWith('updateStatus')),
-      isEmpty,
-      reason: 'picking the current status must not hit the repository',
-    );
-    expect(find.textContaining('Status updated to'), findsNothing);
-    expect(find.byType(SnackBar), findsNothing);
-    expect(find.text('Alpha Hackathon'), findsOneWidget);
-  });
-
-  testWidgets('dismissing the update sheet via the barrier changes nothing', (
-    WidgetTester tester,
-  ) async {
-    final repository = FakeMyCompetitionsRepository(items: _plannedOnly());
-    await _pumpScreen(tester, repository: repository);
-    await tester.pumpAndSettle();
-
-    final callsBefore = List<String>.of(repository.calls);
-
-    await tester.tap(
-      find.descendant(
-        of: _cardFor('Alpha Hackathon'),
-        matching: find.text('Update Status'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(UpdateStatusSheet), findsOneWidget);
-
-    // Tap the modal barrier above the sheet.
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(UpdateStatusSheet), findsNothing);
-    expect(repository.calls, callsBefore);
-    expect(find.byType(SnackBar), findsNothing);
-    expect(find.text('Alpha Hackathon'), findsOneWidget);
-  });
-
-  testWidgets(
-    'status failure shows a snackbar and keeps the item in the Planned tab',
-    (WidgetTester tester) async {
-      final repository = FakeMyCompetitionsRepository(
-        items: _plannedOnly(),
-        throwOnUpdateStatus: true,
-      );
-      await _pumpScreen(tester, repository: repository);
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.descendant(
-          of: _cardFor('Alpha Hackathon'),
-          matching: find.text('Update Status'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(UpdateStatusSheet),
-          matching: find.text('Completed'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(UpdateStatusSheet), findsNothing);
-      expect(
-        repository.calls,
-        contains('updateStatus:participation-1:completed'),
-      );
-      expect(
-        find.text('Could not update status. Please try again.'),
-        findsOneWidget,
-      );
-      expect(find.text('Status updated to Completed.'), findsNothing);
-
-      // State unchanged: the item stays in the Planned tab, counts unchanged.
-      expect(find.text('Alpha Hackathon'), findsOneWidget);
-      expect(_chipFor('Planned (1)'), findsOneWidget);
-      expect(_chipFor('Completed (0)'), findsOneWidget);
-      expect(find.text('1 active competition'), findsOneWidget);
-
-      // Let the SnackBar auto-dismiss so no timer outlives the test.
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Could not update status. Please try again.'),
-        findsNothing,
-      );
-    },
-  );
-
-  testWidgets(
-    'successful status update refreshes the summary and chip counts',
-    (WidgetTester tester) async {
-      final repository = FakeMyCompetitionsRepository(
-        items: _seedParticipations(),
-      );
-      await _pumpScreen(tester, repository: repository);
-      await tester.pumpAndSettle();
-
-      expect(find.text('3 active competitions'), findsOneWidget);
-
-      await tester.tap(
-        find.descendant(
-          of: _cardFor('Alpha Hackathon'),
-          matching: find.text('Update Status'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(UpdateStatusSheet),
-          matching: find.text('Completed'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Status updated to Completed.'), findsOneWidget);
-      expect(find.text('2 active competitions'), findsOneWidget);
-      expect(_chipFor('Planned (0)'), findsOneWidget);
-      expect(_chipFor('Completed (2)'), findsOneWidget);
-
-      // The still-selected Planned tab is now empty.
-      expect(find.byType(CompetitionCard), findsNothing);
-      expect(
-        find.text('No competitions found in this category.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Explore competitions to start your journey.'),
-        findsOneWidget,
-      );
-
-      // Let the SnackBar auto-dismiss so no timer outlives the test.
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-    },
-  );
 
   testWidgets('a very long competition name does not overflow the card', (
     WidgetTester tester,
