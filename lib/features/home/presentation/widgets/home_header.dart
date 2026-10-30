@@ -1,0 +1,93 @@
+import 'package:app/app/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+
+class HomeHeader extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(Icons.person_outline, color: Colors.white),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Good afternoon,',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Mahasiswa!',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.primary.withAlpha(20),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: IconButton(
+            onPressed: () {},
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(
+              Icons.bookmark,
+              color: AppColors.primary,
+              size: 22,
+            ),
+          ),
+        ),
+        SizedBox(width: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: BoxBorder.all(color: AppColors.textSecondary.withAlpha(50)),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                top: 6,
+                right: 8,
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+
+              IconButton(
+                onPressed: () {},
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.notifications_none_rounded,
+                  color: AppColors.forest,
+                  size: 22,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
