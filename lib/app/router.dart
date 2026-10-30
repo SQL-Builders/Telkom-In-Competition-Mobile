@@ -1,20 +1,53 @@
 import 'package:app/features/explore/presentation/screen/explore_screen.dart';
 import 'package:app/features/home/presentation/screen/home_screen.dart';
+import 'package:app/features/my_competitions/domain/competition_participation.dart';
+import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
+import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:app/features/splash/presentation/screen/splash_screen.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import 'shell/app_shell.dart';
 
+/// Root navigator, keyed so full-screen routes can be pushed above the shell.
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
 final appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
   routes: [
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
+    ),
+    // Competition Detail spec §13: full-screen route pushed above the shell so
+    // the bottom action area is not covered by the bottom navigation. The
+    // screen resolves its participation from the controller by id (so it
+    // auto-refreshes after status/bookmark changes), hence no navigation extra.
+    GoRoute(
+      path: '/my-competitions/:competitionId',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => CompetitionDetailScreen(
+        competitionId: state.pathParameters['competitionId']!,
+      ),
+    ),
+    // Update Status spec §9: full-screen route pushed above the shell so the
+    // bottom action buttons are not covered by the bottom navigation. The
+    // participation travels as the navigation extra; an unexpected extra type
+    // resolves to the screen's defensive "not found" state.
+    GoRoute(
+      path: '/my-competitions/:competitionId/update-status',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final extra = state.extra;
+        return UpdateStatusScreen(
+          participation: extra is CompetitionParticipation ? extra : null,
+        );
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
