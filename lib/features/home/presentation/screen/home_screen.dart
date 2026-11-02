@@ -111,12 +111,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return title.contains(query) || category.contains(query);
     }).toList();
 
-    final allSuggestions = <String>[
+    final allSuggestions = <String>{
       ..._searchRecommendations,
       ..._recommendedCompetitions.map(
         (competition) => competition['category']!,
       ),
-    ].toSet().toList();
+    }.toList();
 
     final matchingSuggestions = query.isEmpty
         ? <String>[]
@@ -493,9 +493,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 );
                               }),
                           ]
-
                           // ORIGINAL HOME PAGE
-
                           else ...[
                             HomeHeader(),
 
