@@ -1,6 +1,7 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/my_competitions/presentation/screen/deadline_reminder_screen.dart';
 import 'package:app/features/my_competitions/presentation/widgets/about_competition_section.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_bottom_actions.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_date_rows.dart';
@@ -202,13 +203,27 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         const _SectionDivider(),
                         const SizedBox(height: 16),
                         DeadlineReminderCard(
-                          onTap: () => messenger.showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Reminder feature is not active yet.',
+                          onTap: () async {
+                            final result = await context
+                                .push<DeadlineReminderSaveResult>(
+                                  '/my-competitions/${Uri.encodeComponent(participation.competitionId)}/deadline-reminder',
+                                );
+                            if (result == null) {
+                              return;
+                            }
+                            messenger.hideCurrentSnackBar();
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  !result.reminder.enabled
+                                      ? 'Reminder turned off.'
+                                      : result.notificationScheduled
+                                      ? 'Reminder saved.'
+                                      : 'Reminder saved, but no notification was scheduled.',
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                         const SizedBox(height: 16),
                         const _SectionDivider(),

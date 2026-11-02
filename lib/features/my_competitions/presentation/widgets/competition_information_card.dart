@@ -22,11 +22,11 @@ class CompetitionInformationCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CompetitionPoster(posterUrl: participation.posterUrl, size: 72),
+            CompetitionPoster(posterUrl: participation.posterUrl, size: 70),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -40,7 +40,7 @@ class CompetitionInformationCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
+                        color: AppColors.primary,
                       ),
                     ),
                     const SizedBox(height: 4),

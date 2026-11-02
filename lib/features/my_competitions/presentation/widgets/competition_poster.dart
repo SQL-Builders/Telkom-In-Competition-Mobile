@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 /// Competition poster with a layout-safe placeholder when the url is missing
 /// or empty, or the image fails to load (PRD §7.6.A, §9.3/§14.5).
 ///
-/// Extracted from `CompetitionCard` so the Update Status information card can
-/// render exactly the same poster before the status list. The optional
-/// [width], [height] and [borderRadius] additionally let the Competition
-/// Detail screen render it as a wide banner with its own corner radius.
+/// Extracted from the shared `CompetitionCard`
+/// (`explore/presentation/widgets/competition_card.dart`) so the Update Status
+/// information card can render exactly the same poster before the status list.
+/// The optional [width], [height] and [borderRadius] additionally let the
+/// Competition Detail screen render it as a wide banner with its own corner
+/// radius.
 class CompetitionPoster extends StatelessWidget {
   const CompetitionPoster({
     super.key,

@@ -17,6 +17,9 @@
 /// * Assertions use the PRD copy verbatim; finders are scoped to a single
 ///   [CompetitionCard] or [UpdateStatusScreen] whenever a string such as
 ///   "Planned" or "Update Status" appears in more than one place.
+/// * The shared card renders the title twice for poster-less fixtures (title
+///   row plus the gradient fallback poster), so raw title-text assertions
+///   expect two hits.
 /// * Fixtures follow the PRD v1.0 participation contract (`title`, nullable
 ///   `startDate`, optional `endDate`, nullable-or-empty `posterUrl`); no
 ///   fixture uses a non-empty url, so no network image is ever requested.
@@ -24,13 +27,13 @@ library;
 
 import 'dart:async';
 
+import 'package:app/features/explore/presentation/widgets/competition_card.dart';
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
-import 'package:app/features/my_competitions/presentation/widgets/competition_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_information_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_disclaimer.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_selection_card.dart';
@@ -404,19 +407,39 @@ Future<void> _pumpScreenWithRouter(
 }
 
 /// Finds the [CompetitionCard] whose title is [title].
+///
+/// A title can render twice inside one card (title row plus the gradient
+/// fallback poster), so only the first text hit seeds the ancestor lookup.
 Finder _cardFor(String title) {
-  return find.ancestor(
-    of: find.text(title),
-    matching: find.byType(CompetitionCard),
-  );
+  return find
+      .ancestor(of: find.text(title), matching: find.byType(CompetitionCard))
+      .first;
 }
 
 /// Finds the [ChoiceChip] carrying [label], e.g. `Completed (1)`.
 Finder _chipFor(String label) => find.widgetWithText(ChoiceChip, label);
 
 /// Finds the bookmark [IconButton] inside [card].
-Finder _bookmarkButtonIn(Finder card) =>
-    find.descendant(of: card, matching: find.byTooltip('Bookmark'));
+///
+/// Located through its bookmark icon because the tooltip changes once the
+/// competition is bookmarked ('Bookmark' → 'Remove bookmark').
+Finder _bookmarkButtonIn(Finder card) {
+  // Non-const: [IconData] overrides `==`, so a const set literal is invalid.
+  final bookmarkIcons = <IconData>{
+    Icons.bookmark_rounded,
+    Icons.bookmark_border_rounded,
+  };
+  return find.descendant(
+    of: card,
+    matching: find.byWidgetPredicate((widget) {
+      if (widget is! IconButton) {
+        return false;
+      }
+      final icon = widget.icon;
+      return icon is Icon && bookmarkIcons.contains(icon.icon);
+    }),
+  );
+}
 
 /// Pushes the full-screen Update Status route for the card titled [title].
 Future<void> _openUpdateStatus(
@@ -518,7 +541,8 @@ void main() {
         isFalse,
       );
 
-      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      // Title row + gradient fallback poster.
+      expect(find.text('Alpha Hackathon'), findsNWidgets(2));
       expect(find.text('Beta Bootcamp'), findsNothing);
       expect(find.byType(CompetitionCard), findsOneWidget);
     },
@@ -533,12 +557,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Alpha Hackathon'), findsOneWidget);
+    expect(find.text('Alpha Hackathon'), findsNWidgets(2));
 
     await tester.tap(_chipFor('Completed (1)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Delta Datathon'), findsOneWidget);
+    expect(find.text('Delta Datathon'), findsNWidgets(2));
     expect(find.text('Alpha Hackathon'), findsNothing);
     expect(find.byType(CompetitionCard), findsOneWidget);
     expect(
@@ -636,13 +660,21 @@ void main() {
       expect(
         find.descendant(
           of: card,
-          matching: find.byIcon(Icons.calendar_today_rounded),
+          matching: find.byIcon(Icons.calendar_today_outlined),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(of: card, matching: find.text('Date TBD')),
         findsOneWidget,
+      );
+
+      // The participation carries no date at all, so the card's `deadline` is
+      // the synthetic `2000` fallback; `showPosterYear: false` must keep that
+      // placeholder from surfacing as a poster year.
+      expect(
+        find.descendant(of: card, matching: find.text('2000')),
+        findsNothing,
       );
     },
   );
@@ -953,8 +985,8 @@ void main() {
       await tester.tap(_chipFor('Completed (2)'));
       await tester.pumpAndSettle();
       expect(find.byType(CompetitionCard), findsNWidgets(2));
-      expect(find.text('Alpha Hackathon'), findsOneWidget);
-      expect(find.text('Delta Datathon'), findsOneWidget);
+      expect(find.text('Alpha Hackathon'), findsNWidgets(2));
+      expect(find.text('Delta Datathon'), findsNWidgets(2));
 
       // Let the SnackBar auto-dismiss so no timer outlives the test.
       await tester.pump(const Duration(seconds: 4));
@@ -1036,7 +1068,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(UpdateStatusScreen), findsNothing);
-      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(find.text('Alpha Hackathon'), findsNWidgets(2));
       expect(_chipFor('Planned (1)'), findsOneWidget);
       expect(_chipFor('Completed (0)'), findsOneWidget);
       expect(find.text('1 active competition'), findsOneWidget);
@@ -1071,7 +1103,7 @@ void main() {
 
       expect(find.byType(UpdateStatusScreen), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(find.text('Alpha Hackathon'), findsNWidgets(2));
       expect(_chipFor('Planned (1)'), findsOneWidget);
       expect(repository.updateStatusCallCount, 0);
 
@@ -1083,7 +1115,7 @@ void main() {
 
       expect(find.byType(UpdateStatusScreen), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-      expect(find.text('Alpha Hackathon'), findsOneWidget);
+      expect(find.text('Alpha Hackathon'), findsNWidgets(2));
       expect(_chipFor('Planned (1)'), findsOneWidget);
       expect(repository.updateStatusCallCount, 0);
     },
@@ -1135,7 +1167,7 @@ void main() {
 
     expect(find.text('Unable to load competitions.'), findsNothing);
     expect(find.text('3 active competitions'), findsOneWidget);
-    expect(find.text('Alpha Hackathon'), findsOneWidget);
+    expect(find.text('Alpha Hackathon'), findsNWidgets(2));
     expect(
       repository.calls.where((call) => call == 'fetchParticipations').length,
       2,
@@ -1152,7 +1184,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Alpha Hackathon'));
+    await tester.tap(_cardFor('Alpha Hackathon'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CompetitionDetailScreen), findsOneWidget);
@@ -1188,14 +1220,13 @@ void main() {
     expect(
       find.descendant(
         of: card,
-        matching: find.byIcon(Icons.calendar_today_rounded),
+        matching: find.byIcon(Icons.calendar_today_outlined),
       ),
       findsOneWidget,
     );
     for (final icon in <IconData>[
-      Icons.wifi_rounded,
-      Icons.location_on_rounded,
-      Icons.sync_alt_rounded,
+      Icons.language_rounded,
+      Icons.location_on_outlined,
     ]) {
       expect(
         find.descendant(of: card, matching: find.byIcon(icon)),
@@ -1221,29 +1252,36 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // `null` (Alpha) and `''` (Beta) must both fall back to the placeholder;
-    // neither may attempt a network image load.
+    // `null` (Alpha) and `''` (Beta) must both fall back to the shared card's
+    // gradient poster; neither may attempt a network image load.
     for (final title in <String>['Alpha Hackathon', 'Beta Bootcamp']) {
       final card = _cardFor(title);
       expect(card, findsOneWidget, reason: 'missing card for $title');
       expect(
         find.descendant(
           of: card,
-          matching: find.byIcon(Icons.emoji_events_outlined),
+          matching: find.byIcon(Icons.emoji_events_rounded),
         ),
         findsOneWidget,
-        reason: 'missing trophy placeholder for $title',
+        reason: 'missing gradient fallback poster for $title',
       );
       expect(
         find.descendant(of: card, matching: find.byType(Image)),
         findsNothing,
         reason: 'no image widget may be built for $title',
       );
+      // The synthetic `2000` fallback year is never rendered next to a real
+      // competition date.
+      expect(
+        find.descendant(of: card, matching: find.text('2000')),
+        findsNothing,
+        reason: 'the synthetic fallback year must never be shown for $title',
+      );
     }
 
-    // Guard against finder ambiguity: once the list is empty, the empty state
-    // renders the same trophy icon, so the card-scoped finders above are the
-    // only reliable ones while a card is on screen.
+    // The empty state keeps its own outlined trophy icon, distinct from the
+    // gradient fallback poster's rounded brand mark; leaving the tab must
+    // render no card and keep the empty state on screen.
     await tester.tap(_chipFor('Completed (0)'));
     await tester.pumpAndSettle();
 
@@ -1278,9 +1316,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(CompetitionCard), findsNWidgets(2));
+    // Title row + gradient fallback poster.
     expect(
       find.descendant(of: _cardFor(longName), matching: find.text(longName)),
-      findsOneWidget,
+      findsNWidgets(2),
     );
   });
 
