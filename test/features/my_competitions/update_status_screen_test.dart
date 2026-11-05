@@ -354,6 +354,18 @@ void main() {
         ParticipationStatus.planned,
       );
 
+      // Restyle lock: category text is brand red, poster renders 70x70.
+      final categoryText = tester.widget<Text>(
+        find.descendant(of: cardA, matching: find.text('UI/UX Design')),
+      );
+      expect(categoryText.style?.color, AppColors.primary);
+      expect(
+        tester.getSize(
+          find.descendant(of: cardA, matching: find.byType(CompetitionPoster)),
+        ),
+        const Size(70, 70),
+      );
+
       final fixtureB = _participation(
         id: 'participation-2',
         competitionId: 'competition-2',

@@ -24,18 +24,22 @@
 ///   paragraph + About section) and can render `Date TBD` three times
 ///   (registration deadline, both date rows, undated timeline entries).
 /// * SnackBars are asserted through [SnackBar]-scoped finders because the
-///   reminder card itself carries the same copy that its tap surfaces.
+///   copy a tapped widget surfaces can also exist inside the widget itself.
 /// * Tests asserting RELATIVE time copy ('10 days left', 'Registration
 ///   closed') derive their deadlines from `DateTime.now()` inside the test;
 ///   only absolute display strings (e.g. `28 Mar 2026`) use fixed dates.
 library;
 
+import 'package:app/core/notifications/deadline_notification_service.dart';
+import 'package:app/features/my_competitions/data/mock_deadline_reminder_repository.dart';
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/domain/competition_timeline_item.dart';
 import 'package:app/features/my_competitions/domain/team_preview.dart';
+import 'package:app/features/my_competitions/presentation/providers/deadline_reminder_providers.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
+import 'package:app/features/my_competitions/presentation/screen/deadline_reminder_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
 import 'package:app/features/my_competitions/presentation/widgets/about_competition_section.dart';
@@ -62,6 +66,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+import 'deadline_reminder_fakes.dart';
 
 // ---------------------------------------------------------------------------
 // Fake repository
@@ -236,7 +242,7 @@ CompetitionParticipation _participation({
 // Harness
 // ---------------------------------------------------------------------------
 
-/// Local router mirroring the app's "My Competitions" branch plus the two
+/// Local router mirroring the app's "My Competitions" branch plus the
 /// full-screen routes pushed above the shell through the root navigator key.
 ///
 /// The global `appRouter` is deliberately avoided: it starts at `/splash` and
@@ -271,20 +277,43 @@ GoRouter _testRouter({String initialLocation = '/my-competitions'}) {
           );
         },
       ),
+      GoRoute(
+        path: '/my-competitions/:competitionId/deadline-reminder',
+        parentNavigatorKey: rootKey,
+        builder: (BuildContext context, GoRouterState state) =>
+            DeadlineReminderScreen(
+              competitionId: state.pathParameters['competitionId']!,
+            ),
+      ),
     ],
   );
 }
 
-/// Pumps a [ProviderScope] with [repository] injected and a local router.
+/// Pumps a [ProviderScope] with [repository] and stubbed Deadline Reminder
+/// dependencies, plus a local router.
+///
+/// [notificationService] defaults to a plain [FakeDeadlineNotificationService];
+/// pass a configured one to steer the scheduling outcome observed by the
+/// detail screen's post-save snackbar.
 Future<void> _pumpApp(
   WidgetTester tester, {
   required MyCompetitionsRepository repository,
   String initialLocation = '/my-competitions',
+  FakeDeadlineNotificationService? notificationService,
 }) {
   return tester.pumpWidget(
     ProviderScope(
       overrides: <Override>[
         myCompetitionsRepositoryProvider.overrideWithValue(repository),
+        deadlineReminderRepositoryProvider.overrideWithValue(
+          MockDeadlineReminderRepository(
+            latency: Duration.zero,
+            mutationLatency: Duration.zero,
+          ),
+        ),
+        deadlineNotificationServiceProvider.overrideWithValue(
+          notificationService ?? FakeDeadlineNotificationService(),
+        ),
       ],
       child: MaterialApp.router(
         routerConfig: _testRouter(initialLocation: initialLocation),
@@ -339,8 +368,8 @@ StatusBadge _detailBadge(WidgetTester tester) =>
 
 /// The visible SnackBar copy matching [text].
 ///
-/// v2 feedback copy can also exist inside the tapped widget itself (the
-/// reminder card), so unfiltered `find.text` assertions are ambiguous.
+/// v2 feedback copy can also exist inside the tapped widget itself, so
+/// unfiltered `find.text` assertions are ambiguous.
 Finder _snackBarText(String text) =>
     find.descendant(of: find.byType(SnackBar), matching: find.text(text));
 
@@ -1022,7 +1051,9 @@ void main() {
     expect(find.byType(MyCompetitionsScreen), findsOneWidget);
     expect(find.byType(CompetitionDetailScreen), findsNothing);
 
-    await tester.tap(find.text('Alpha Hackathon'));
+    // The poster-less card renders the title twice (title row plus gradient
+    // fallback poster); either hit sits inside the card's InkWell.
+    await tester.tap(find.text('Alpha Hackathon').first);
     await tester.pumpAndSettle();
 
     expect(find.byType(CompetitionDetailScreen), findsOneWidget);
@@ -1508,32 +1539,134 @@ void main() {
     await _dismissSnackBar(tester);
   });
 
+  testWidgets('deadline reminder card opens the Deadline Reminder screen', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Remind me before deadline'), findsOneWidget);
+    expect(find.text('Set a reminder before the deadline.'), findsOneWidget);
+
+    await _tapAfterScrolling(tester, find.byType(DeadlineReminderCard));
+
+    expect(find.byType(DeadlineReminderScreen), findsOneWidget);
+    expect(find.text('Reminder timing'), findsOneWidget);
+    expect(find.text('Reminder feature is not active yet.'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+    expect(find.byType(DeadlineReminderScreen), findsNothing);
+    // Backing out without saving pops `null`: the detail screen stays silent.
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets(
-    'deadline reminder card tap shows the inactive-feature snackbar',
+    'saving a reminder shows the confirmation snackbar on the detail screen',
     (WidgetTester tester) async {
       await _pumpDetail(
         tester,
-        repository: FakeMyCompetitionsRepository(items: [_participation()]),
+        repository: FakeMyCompetitionsRepository(
+          items: [
+            // A known registration deadline lets the fake scheduler report
+            // success, which selects the plain confirmation copy.
+            _participation(
+              registrationDeadline: DateTime.now().add(
+                const Duration(days: 30),
+              ),
+            ),
+          ],
+        ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Remind me before deadline'), findsOneWidget);
-      expect(find.text('Reminder feature is not active yet.'), findsOneWidget);
-
       await _tapAfterScrolling(tester, find.byType(DeadlineReminderCard));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeadlineReminderScreen), findsOneWidget);
 
-      // The card copy stays on screen, so the SnackBar copy is asserted scoped.
-      expect(
-        _snackBarText('Reminder feature is not active yet.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Reminder feature is not active yet.'),
-        findsNWidgets(2),
-      );
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Reminder'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+      expect(find.byType(DeadlineReminderScreen), findsNothing);
+      expect(_snackBarText('Reminder saved.'), findsOneWidget);
       await _dismissSnackBar(tester);
     },
   );
+
+  testWidgets('a saved but unscheduled reminder shows the honest snackbar', (
+    WidgetTester tester,
+  ) async {
+    await _pumpApp(
+      tester,
+      repository: FakeMyCompetitionsRepository(
+        items: [
+          // The deadline is in the future, but the injected fake reports
+          // the schedule as failed: the reminder is saved without a
+          // notification (e.g. the fire time was already past).
+          _participation(
+            registrationDeadline: DateTime.now().add(const Duration(days: 30)),
+          ),
+        ],
+      ),
+      initialLocation: '/my-competitions/competition-1',
+      notificationService: FakeDeadlineNotificationService(
+        scheduleResult: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _tapAfterScrolling(tester, find.byType(DeadlineReminderCard));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeadlineReminderScreen), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Reminder'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+    expect(find.byType(DeadlineReminderScreen), findsNothing);
+    // The saved-but-unscheduled branch must own its honest copy instead of
+    // collapsing into the plain 'Reminder saved.' confirmation.
+    expect(
+      _snackBarText('Reminder saved, but no notification was scheduled.'),
+      findsOneWidget,
+    );
+    expect(_snackBarText('Reminder saved.'), findsNothing);
+    await _dismissSnackBar(tester);
+  });
+
+  testWidgets('turning the reminder off shows the turned-off snackbar', (
+    WidgetTester tester,
+  ) async {
+    await _pumpDetail(
+      tester,
+      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+    );
+    await tester.pumpAndSettle();
+
+    await _tapAfterScrolling(tester, find.byType(DeadlineReminderCard));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeadlineReminderScreen), findsOneWidget);
+
+    // No reminder was saved yet, so the toggle starts OFF and saving turns the
+    // reminder off.
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.tap(find.text('Save Reminder'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+    expect(find.byType(DeadlineReminderScreen), findsNothing);
+    expect(_snackBarText('Reminder turned off.'), findsOneWidget);
+    await _dismissSnackBar(tester);
+  });
 
   testWidgets('saved competitions card tap shows the not-available snackbar', (
     WidgetTester tester,
