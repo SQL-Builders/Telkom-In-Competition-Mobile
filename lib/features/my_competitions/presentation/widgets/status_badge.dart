@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 
 /// Status pill for participation cards (PRD §7.6.B/§11.2).
 ///
-/// Extracted from `CompetitionCard` so the Update Status information card can
-/// show the current status with the same styling.
+/// Split out of the shared card widget
+/// (`explore/presentation/widgets/competition_card.dart`) so the Update Status
+/// information card can show the current status with the same styling.
 ///
 /// The color mapping is PROVISIONAL: it reuses the existing semantic tokens
 /// until the final per-status palette is confirmed by the design/Update
@@ -42,6 +43,8 @@ class StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,

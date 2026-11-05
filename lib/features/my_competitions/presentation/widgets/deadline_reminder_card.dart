@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 
 /// Deadline reminder entry card of the Competition Detail screen (spec §15).
 ///
-/// MVP placeholder: the reminder feature is not implemented, so the card
-/// states that honestly and only forwards taps through [onTap]; the screen
-/// owns any feedback. Compact v3: an explicit "Deadline reminder" section
+/// Tapping the card opens the Deadline Reminder screen for the participation,
+/// where the user can switch the reminder on or off and pick how many days
+/// before the deadline it fires. The parent owns that navigation and forwards
+/// taps through [onTap]. Compact v3: an explicit "Deadline reminder" section
 /// heading above the 12-padded bordered card.
 class DeadlineReminderCard extends StatelessWidget {
   const DeadlineReminderCard({super.key, required this.onTap});
@@ -70,7 +71,7 @@ class DeadlineReminderCard extends StatelessWidget {
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Reminder feature is not active yet.',
+                          'Set a reminder before the deadline.',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.muted,
