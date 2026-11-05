@@ -100,7 +100,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   children: [
                     const _TeammateBanner(),
                     const SizedBox(height: 18),
-                    _CompetitionResults(
+                    CompetitionResults(
                       onClearFilters: () {
                         _searchController.clear();
                         ref
@@ -456,10 +456,11 @@ class _TeammateBanner extends StatelessWidget {
   }
 }
 
-class _CompetitionResults extends ConsumerWidget {
-  const _CompetitionResults({required this.onClearFilters});
+class CompetitionResults extends ConsumerWidget {
+  const CompetitionResults({ required this.onClearFilters});
 
   final VoidCallback onClearFilters;
+
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
