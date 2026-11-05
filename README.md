@@ -9,7 +9,7 @@ diimplementasikan.
 
 ## Fitur
 
-- **Splash Screen & Onboarding** — splash logo 3 detik, lanjut 3 halaman perkenalan.
+- **Splash Screen & Onboarding** — splash logo 4,5 detik, lanjut 3 halaman perkenalan.
 - **My Competitions** (fitur utama) — daftar partisipasi dengan filter status
   (Planned/Preparing/Registered/Completed), bookmark, halaman detail kompetisi, dan
   update status.
@@ -42,7 +42,8 @@ Di WSL/Linux bisa juga memakai `bash run_web.sh`, lalu buka http://localhost:808
 ```text
 lib/
 ├── app/          # root widget, router, shell navigasi, dan tema
-├── core/         # konfigurasi Supabase
+├── core/         # konfigurasi Supabase dan notifikasi lokal (core/notifications)
+├── shared/       # widget bersama lintas fitur (ikon, text field, judul/subjudul)
 └── features/     # splash, onboarding, auth, home, explore, my_competitions, profile
 ```
 

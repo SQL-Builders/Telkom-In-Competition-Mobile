@@ -13,11 +13,11 @@ void main() {
     await tester.pump();
     expect(find.byType(SplashScreen), findsOneWidget);
 
-    // SplashScreen schedules a single 3-second timer before navigating.
-    await tester.pump(const Duration(seconds: 3));
+    // SplashScreen schedules a single 4.5-second timer before navigating.
+    await tester.pump(const Duration(milliseconds: 4500));
 
     // pumpAndSettle is safe here: the app contains no repeating/infinite
-    // animations (only splash's one-shot 3s Timer; onboarding's
+    // animations (only splash's one-shot 4.5s Timer; onboarding's
     // AnimatedContainer/PageController animations are finite).
     await tester.pumpAndSettle();
 

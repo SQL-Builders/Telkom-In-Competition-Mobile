@@ -2,6 +2,7 @@ import 'package:app/features/explore/presentation/screen/explore_screen.dart';
 import 'package:app/features/home/presentation/screen/home_screen.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/screen/competition_detail_screen.dart';
+import 'package:app/features/my_competitions/presentation/screen/deadline_reminder_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
@@ -48,6 +49,16 @@ final appRouter = GoRouter(
           participation: extra is CompetitionParticipation ? extra : null,
         );
       },
+    ),
+    // Deadline Reminder spec: full-screen route pushed above the shell. The
+    // screen resolves its participation from the controller by id (same as
+    // Competition Detail), hence no navigation extra.
+    GoRoute(
+      path: '/my-competitions/:competitionId/deadline-reminder',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => DeadlineReminderScreen(
+        competitionId: state.pathParameters['competitionId']!,
+      ),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
