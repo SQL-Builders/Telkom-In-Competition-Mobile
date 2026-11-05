@@ -7,6 +7,7 @@ import 'package:app/shared/widgets/text_field_custom.dart';
 import 'package:app/shared/widgets/title_subtitle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -539,7 +540,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             TitleAndSubtitle(
                               title: 'Featured Competition',
-                              onPress: () {},
+                              onPress: () {
+                                context.push('/calendar');
+                              },
                             ),
 
                             const SizedBox(height: 12),

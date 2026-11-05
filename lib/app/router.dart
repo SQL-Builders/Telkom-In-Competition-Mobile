@@ -1,3 +1,4 @@
+import 'package:app/features/calender/presentation/screen/calender_screen.dart';
 import 'package:app/features/explore/presentation/screen/explore_screen.dart';
 import 'package:app/features/home/presentation/screen/home_screen.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
@@ -24,6 +25,12 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
+    ),
+
+    GoRoute(
+      path: '/calendar',
+      name: 'calendar',
+      builder: (context, state) => const CalendarScreen(),
     ),
     // Competition Detail spec §13: full-screen route pushed above the shell so
     // the bottom action area is not covered by the bottom navigation. The
