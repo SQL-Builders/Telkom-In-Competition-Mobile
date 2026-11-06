@@ -9,6 +9,8 @@ import 'package:app/features/my_competitions/presentation/screen/competition_det
 import 'package:app/features/my_competitions/presentation/screen/deadline_reminder_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
+import 'package:app/features/notifications/presentation/screen/notification_settings_screen.dart';
+import 'package:app/features/notifications/presentation/screen/notifications_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:app/features/splash/presentation/screen/splash_screen.dart';
@@ -34,6 +36,16 @@ final appRouter = GoRouter(
       builder: (context, state) => const ResetPasswordScreen(),
     ),
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
+    GoRoute(
+      path: '/notifications',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/notification-settings',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const NotificationSettingsScreen(),
+    ),
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
