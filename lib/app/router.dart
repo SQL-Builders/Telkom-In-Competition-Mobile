@@ -1,3 +1,6 @@
+import 'package:app/features/auth/presentation/screen/login_screen.dart';
+import 'package:app/features/auth/presentation/screen/register_screen.dart';
+import 'package:app/features/auth/presentation/screen/reset_password_screen.dart';
 import 'package:app/features/calender/presentation/screen/calender_screen.dart';
 import 'package:app/features/explore/presentation/screen/explore_screen.dart';
 import 'package:app/features/home/presentation/screen/home_screen.dart';
@@ -21,6 +24,15 @@ final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
   routes: [
+    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+    GoRoute(
+      path: '/register',
+      builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const ResetPasswordScreen(),
+    ),
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(
       path: '/onboarding',
