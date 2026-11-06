@@ -52,11 +52,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
 
-    context.go('/home');
+    context.go('/login');
   }
 
   void _skipOnboarding() {
-    context.go('/home');
+    context.go('/login');
   }
 
   @override
