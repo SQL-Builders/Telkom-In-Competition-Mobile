@@ -75,7 +75,7 @@ class HomeHeader extends StatelessWidget {
               ),
 
               IconButton(
-                onPressed: () {},
+                onPressed: () => context.push('/notifications'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                 visualDensity: VisualDensity.compact,
