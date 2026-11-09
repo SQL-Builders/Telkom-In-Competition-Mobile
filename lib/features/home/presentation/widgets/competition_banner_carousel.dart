@@ -1,24 +1,53 @@
 import 'dart:async';
 
+import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../shared/widgets/competition_card.dart';
 
-class CompetitionBannerCarousel extends StatefulWidget {
+class CompetitionBannerCarousel extends ConsumerStatefulWidget {
   const CompetitionBannerCarousel({super.key});
 
   @override
-  State<CompetitionBannerCarousel> createState() =>
+  ConsumerState<CompetitionBannerCarousel> createState() =>
       _CompetitionBannerCarouselState();
 }
 
-class _CompetitionBannerCarouselState extends State<CompetitionBannerCarousel> {
+class _CompetitionBannerCarouselState
+    extends ConsumerState<CompetitionBannerCarousel> {
   late final PageController _pageController;
   Timer? _timer;
 
   int _currentIndex = 0;
 
-  final List<bool> _isBookmarked = [false, false, true];
+  static const int _bannerCount = 3;
+
+  bool _isBookmarked(String participationId, bool fallback) {
+    final participations =
+        ref.watch(myCompetitionsControllerProvider).valueOrNull;
+    if (participations == null) return fallback;
+    for (final p in participations) {
+      if (p.id == participationId) return p.isBookmarked;
+    }
+    return fallback;
+  }
+
+  Future<void> _toggleBookmark(String participationId) async {
+    try {
+      await ref
+          .read(myCompetitionsControllerProvider.notifier)
+          .toggleBookmark(participationId);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not update bookmark. Please try again.'),
+        ),
+      );
+    }
+  }
 
   List<Widget> get _banners => [
     CompetitionCard(
@@ -27,11 +56,9 @@ class _CompetitionBannerCarouselState extends State<CompetitionBannerCarousel> {
       title: 'National UI/UX Design Challenge 2026',
       deadline: '28 Mar 2026',
       mode: 'Online',
-      isBookmarked: _isBookmarked[0],
-      onBookmarkTap: () => _toggleBookmark(0),
-      onTap: () {
-        debugPrint('Open UI/UX competition');
-      },
+      isBookmarked: _isBookmarked('participation-1', false),
+      onBookmarkTap: () => _toggleBookmark('participation-1'),
+      onTap: () => context.push('/my-competitions/competition-1'),
     ),
 
     CompetitionCard(
@@ -40,12 +67,10 @@ class _CompetitionBannerCarouselState extends State<CompetitionBannerCarousel> {
       title: 'National Mobile App Innovation Challenge 2026',
       deadline: '15 Apr 2026',
       mode: 'Hybrid',
-      isBookmarked: _isBookmarked[1],
+      isBookmarked: _isBookmarked('participation-2', true),
       gradientColors: const [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-      onBookmarkTap: () => _toggleBookmark(1),
-      onTap: () {
-        debugPrint('Open Mobile competition');
-      },
+      onBookmarkTap: () => _toggleBookmark('participation-2'),
+      onTap: () => context.push('/my-competitions/competition-2'),
     ),
 
     CompetitionCard(
@@ -54,20 +79,12 @@ class _CompetitionBannerCarouselState extends State<CompetitionBannerCarousel> {
       title: 'National Startup Business Plan Competition 2026',
       deadline: '30 Apr 2026',
       mode: 'Offline',
-      isBookmarked: _isBookmarked[2],
+      isBookmarked: _isBookmarked('participation-3', false),
       gradientColors: const [Color(0xFF0D9488), Color(0xFF065F46)],
-      onBookmarkTap: () => _toggleBookmark(2),
-      onTap: () {
-        debugPrint('Open Business competition');
-      },
+      onBookmarkTap: () => _toggleBookmark('participation-3'),
+      onTap: () => context.push('/my-competitions/competition-3'),
     ),
   ];
-
-  void _toggleBookmark(int index) {
-    setState(() {
-      _isBookmarked[index] = !_isBookmarked[index];
-    });
-  }
 
   @override
   void initState() {
@@ -78,7 +95,7 @@ class _CompetitionBannerCarouselState extends State<CompetitionBannerCarousel> {
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted || !_pageController.hasClients) return;
 
-      final nextIndex = (_currentIndex + 1) % _banners.length;
+      final nextIndex = (_currentIndex + 1) % _bannerCount;
 
       _pageController.animateToPage(
         nextIndex,

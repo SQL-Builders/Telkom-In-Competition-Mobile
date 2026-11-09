@@ -1,3 +1,8 @@
+import 'package:app/core/config/supabase_config.dart';
+import 'package:app/features/auth/presentation/screen/login_screen.dart';
+import 'package:app/features/auth/presentation/screen/register_screen.dart';
+import 'package:app/features/auth/presentation/screen/reset_password_screen.dart';
+import 'package:app/features/bookmarks/presentation/screen/bookmarks_screen.dart';
 import 'package:app/features/calender/presentation/screen/calender_screen.dart';
 import 'package:app/features/explore/presentation/screen/explore_screen.dart';
 import 'package:app/features/home/presentation/screen/home_screen.dart';
@@ -20,7 +25,38 @@ final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
+  refreshListenable: SupabaseConfig.authStateListenable,
+  redirect: (context, state) {
+    if (!SupabaseConfig.isInitialized) return null;
+
+    final location = state.matchedLocation;
+    if (location == '/splash') return null;
+
+    final isPublicRoute = location == '/onboarding' ||
+        location == '/login' ||
+        location == '/register' ||
+        location == '/reset-password';
+
+    final loggedIn = SupabaseConfig.hasActiveSession;
+
+    if (!loggedIn && !isPublicRoute) {
+      return '/login';
+    }
+    if (loggedIn && isPublicRoute) {
+      return '/home';
+    }
+    return null;
+  },
   routes: [
+    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+    GoRoute(
+      path: '/register',
+      builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const ResetPasswordScreen(),
+    ),
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(
       path: '/onboarding',
@@ -31,6 +67,12 @@ final appRouter = GoRouter(
       path: '/calendar',
       name: 'calendar',
       builder: (context, state) => const CalendarScreen(),
+    ),
+    GoRoute(
+      path: '/bookmarks',
+      name: 'bookmarks',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const BookmarksScreen(),
     ),
     // Competition Detail spec §13: full-screen route pushed above the shell so
     // the bottom action area is not covered by the bottom navigation. The

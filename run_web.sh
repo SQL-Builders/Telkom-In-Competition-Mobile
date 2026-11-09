@@ -21,8 +21,7 @@ if ! command -v flutter >/dev/null 2>&1; then
 fi
 
 if [ ! -f .env ]; then
-  echo "ERROR: file .env tidak ditemukan — aplikasi tidak bisa di-build" >&2
-  echo "  (pubspec.yaml mendeklarasikan .env sebagai asset wajib)." >&2
+  echo "ERROR: file .env tidak ditemukan — konfigurasi Supabase diperlukan" >&2
   echo "  Salin template:  cp .env.example .env  lalu isi kredensial Supabase Anda." >&2
   exit 1
 fi
@@ -52,4 +51,4 @@ echo "    Full restart: tekan 'R'"
 echo "    Keluar      : tekan 'q'"
 echo ""
 
-exec flutter run -d web-server --web-hostname="${HOST}" --web-port="${PORT}"
+exec flutter run -d web-server --web-hostname="${HOST}" --web-port="${PORT}" --dart-define-from-file=.env

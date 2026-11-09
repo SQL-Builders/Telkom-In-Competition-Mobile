@@ -27,24 +27,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   final List<Map<String, String>> _recommendedCompetitions = [
     {
+      'id': 'competition-3',
       'image': 'assets/icons/uiux-icon.png',
       'title': 'National Innovation Competition',
       'category': 'Innovation',
       'deadline': '28 Mar 2027',
     },
     {
+      'id': 'competition-1',
       'image': 'assets/icons/dataScience-icon.png',
       'title': 'National UI/UX Design Challenge',
       'category': 'UI/UX Design',
       'deadline': '04 Apr 2027',
     },
     {
+      'id': 'competition-4',
       'image': 'assets/icons/uiux-icon.png',
       'title': 'National Data Science Challenge',
       'category': 'Data Science',
       'deadline': '15 Apr 2027',
     },
     {
+      'id': 'competition-2',
       'image': 'assets/icons/dataScience-icon.png',
       'title': 'Business Plan Competition',
       'category': 'Business',
@@ -553,7 +557,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             TitleAndSubtitle(
                               title: 'Explore by Category',
-                              onPress: () {},
+                              onPress: () {
+                                context.go('/explore');
+                              },
                             ),
 
                             const SizedBox(height: 12),
@@ -566,7 +572,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               title: 'Recommended For You',
                               showDesc: true,
                               desc: 'Opportunities worth exploring',
-                              onPress: () {},
+                              onPress: () {
+                                context.go('/explore');
+                              },
                             ),
 
                             const SizedBox(height: 12),
@@ -591,7 +599,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   title: competition['title']!,
                                   category: competition['category']!,
                                   deadline: competition['deadline']!,
-                                  onTap: () {},
+                                  onTap: () => context.push(
+                                    '/my-competitions/${competition['id']}',
+                                  ),
                                 );
                               },
                             ),

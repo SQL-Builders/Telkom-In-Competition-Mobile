@@ -29,13 +29,12 @@ diimplementasikan.
 ```bash
 cp .env.example .env   # isi SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY (cukup publishable/anon key)
 flutter pub get
-flutter run
+flutter run --dart-define-from-file=.env
 ```
 
 Di WSL/Linux bisa juga memakai `bash run_web.sh`, lalu buka http://localhost:8080.
 
-> ⚠️ File `.env` ikut ter-bundle saat build web, jadi jangan pernah mengisi secret/
-> `service_role` key di dalamnya.
+> 🔒 File `.env` disuntikkan saat kompilasi (`--dart-define-from-file=.env`) dan tidak dibundel sebagai asset publik. Tetap gunakan publishable/anon key dan jangan pernah menaruh secret/service_role key di dalamnya.
 
 ## Struktur Folder
 
