@@ -1,8 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/config/supabase_config.dart';
+import 'package:app/core/services/secure_auth_storage.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -14,7 +17,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _form = GlobalKey<FormState>();
-  bool _remember = false, _hide = true;
+  bool _remember = false, _hide = true, _loading = false;
   @override
   void dispose() {
     _email.dispose();
@@ -23,24 +26,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
-    if (!_form.currentState!.validate()) return;
+    if (_loading || !_form.currentState!.validate()) return;
 
-    // UI only. Supabase login will be connected later.
-    // setState(() => _loading = true);
-    // try {
-    //   await Supabase.instance.client.auth.signInWithPassword(
-    //     email: _email.text.trim(),
-    //     password: _password.text,
-    //   );
-    //   if (mounted) context.go('/home');
-    // } on AuthException catch (e) {
-    //   if (mounted) _message(e.message);
-    // } finally {
-    //   if (mounted) setState(() => _loading = false);
-    // }
-
-    _message('Login successful. (UI only. Supabase login will be connected later.)');
-    context.go('/home');
+    setState(() => _loading = true);
+    try {
+      await SecureAuthStorage.instance.setRememberMe(_remember);
+      await SupabaseConfig.client.auth.signInWithPassword(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      if (_remember) {
+        SupabaseConfig.client.auth.startAutoRefresh();
+      } else {
+        SupabaseConfig.client.auth.stopAutoRefresh();
+      }
+      if (mounted) context.go('/home');
+    } on AuthRetryableFetchException {
+      if (mounted) {
+        _message(
+          'Unable to connect to server. Please check your internet connection.',
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) _message(e.message);
+    } catch (_) {
+      if (mounted) _message('Failed to sign in. Please try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _message(String text) =>
@@ -144,7 +157,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 17),
-                AuthPrimaryButton(label: 'Login', onPressed: _login),
+                AuthPrimaryButton(
+                  label: 'Login',
+                  loading: _loading,
+                  onPressed: _loading ? null : _login,
+                ),
                 const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,

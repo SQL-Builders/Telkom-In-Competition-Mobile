@@ -1,8 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/config/supabase_config.dart';
+import 'package:app/core/services/secure_auth_storage.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -16,7 +19,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _form = GlobalKey<FormState>();
-  bool _terms = false, _hide = true, _hideConfirm = true;
+  bool _terms = false, _hide = true, _hideConfirm = true, _loading = false;
   @override
   void dispose() {
     _name.dispose();
@@ -27,34 +30,40 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    if (!_form.currentState!.validate()) return;
+    if (_loading || !_form.currentState!.validate()) return;
     if (!_terms) {
       _message('Please agree to the Terms and Privacy Policy.');
       return;
     }
 
-    // UI only. Supabase registration will be connected later.
-    // setState(() => _loading = true);
-    // try {
-    //   final result = await Supabase.instance.client.auth.signUp(
-    //     email: _email.text.trim(),
-    //     password: _password.text,
-    //     data: {'full_name': _name.text.trim()},
-    //   );
-    //   if (!mounted) return;
-    //   if (result.session != null) {
-    //     context.go('/home');
-    //   } else {
-    //     _message('Account created. Check your email to verify.');
-    //     context.go('/login');
-    //   }
-    // } on AuthException catch (e) {
-    //   if (mounted) _message(e.message);
-    // } finally {
-    //   if (mounted) setState(() => _loading = false);
-    // }
-
-    _message('Register UI siap dihubungkan ke Supabase.');
+    setState(() => _loading = true);
+    try {
+      await SecureAuthStorage.instance.setRememberMe(true);
+      final result = await SupabaseConfig.client.auth.signUp(
+        email: _email.text.trim(),
+        password: _password.text,
+        data: {'full_name': _name.text.trim()},
+      );
+      if (!mounted) return;
+      if (result.session != null) {
+        context.go('/home');
+      } else {
+        _message('Account created. Check your email to verify.');
+        context.go('/login');
+      }
+    } on AuthRetryableFetchException {
+      if (mounted) {
+        _message(
+          'Unable to connect to server. Please check your internet connection.',
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) _message(e.message);
+    } catch (_) {
+      if (mounted) _message('Failed to create account. Please try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _message(String text) =>
@@ -203,7 +212,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 14),
                 AuthPrimaryButton(
                   label: 'Create Account',
-                  onPressed: _register,
+                  loading: _loading,
+                  onPressed: _loading ? null : _register,
                 ),
                 const SizedBox(height: 18),
                 Row(

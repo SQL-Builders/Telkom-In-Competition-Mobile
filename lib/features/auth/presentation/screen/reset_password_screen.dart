@@ -1,8 +1,10 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/config/supabase_config.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -14,6 +16,7 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _email = TextEditingController();
   final _form = GlobalKey<FormState>();
+  bool _loading = false;
   @override
   void dispose() {
     _email.dispose();
@@ -21,22 +24,27 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _send() async {
-    if (!_form.currentState!.validate()) return;
+    if (_loading || !_form.currentState!.validate()) return;
 
-    // UI only. Supabase reset-password flow will be connected later.
-    // setState(() => _loading = true);
-    // try {
-    //   await Supabase.instance.client.auth.resetPasswordForEmail(
-    //     _email.text.trim(),
-    //   );
-    //   if (mounted) _message('Reset link sent. Check your email.');
-    // } on AuthException catch (e) {
-    //   if (mounted) _message(e.message);
-    // } finally {
-    //   if (mounted) setState(() => _loading = false);
-    // }
-
-    _message('Reset password UI siap dihubungkan ke Supabase.');
+    setState(() => _loading = true);
+    try {
+      await SupabaseConfig.client.auth.resetPasswordForEmail(
+        _email.text.trim(),
+      );
+      if (mounted) _message('Reset link sent. Check your email.');
+    } on AuthRetryableFetchException {
+      if (mounted) {
+        _message(
+          'Unable to connect to server. Please check your internet connection.',
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) _message(e.message);
+    } catch (_) {
+      if (mounted) _message('Failed to send reset link. Please try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _message(String text) =>
@@ -131,7 +139,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             : null),
                 ),
                 const SizedBox(height: 20),
-                AuthPrimaryButton(label: 'Send Reset Link', onPressed: _send),
+                AuthPrimaryButton(
+                  label: 'Send Reset Link',
+                  loading: _loading,
+                  onPressed: _loading ? null : _send,
+                ),
                 const SizedBox(height: 25),
                 Center(
                   child: TextButton.icon(
