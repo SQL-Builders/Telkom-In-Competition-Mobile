@@ -51,7 +51,7 @@ class CompetitionCard extends StatelessWidget {
             Positioned(bottom: -115, left: 110, child: _buildCircle(230, 0.07)),
 
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -145,7 +145,7 @@ class CompetitionCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  
+
                   Row(
                     children: [
                       const Icon(

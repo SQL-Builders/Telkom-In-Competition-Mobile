@@ -1,5 +1,6 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class HomeHeader extends StatelessWidget {
   const new({super.key});
@@ -40,7 +41,7 @@ class HomeHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
           ),
           child: IconButton(
-            onPressed: () {},
+            onPressed: () => context.push('/bookmarks'),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 0, minHeight: 0),
             visualDensity: VisualDensity.compact,
