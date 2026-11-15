@@ -1,23 +1,58 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/notifications/deadline_notification_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class NotificationSettingsScreen extends StatefulWidget {
+import '../../domain/notification_preferences.dart';
+import '../providers/notification_providers.dart';
+
+class NotificationSettingsScreen extends ConsumerStatefulWidget {
   const NotificationSettingsScreen({super.key});
 
   @override
-  State<NotificationSettingsScreen> createState() =>
+  ConsumerState<NotificationSettingsScreen> createState() =>
       _NotificationSettingsScreenState();
 }
 
 class _NotificationSettingsScreenState
-    extends State<NotificationSettingsScreen> {
-  bool _deadlines = true;
-  bool _relevant = true;
-  bool _updates = true;
+    extends ConsumerState<NotificationSettingsScreen> {
+  NotificationPreferences? _draft;
+  bool _saving = false;
+
+  Future<void> _savePreferences(NotificationPreferences prefs) async {
+    setState(() => _saving = true);
+    try {
+      final saved = await ref
+          .read(notificationPreferencesControllerProvider.notifier)
+          .save(prefs);
+      if (!mounted) return;
+      setState(() => _draft = saved);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Preferences saved')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to save preferences')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  Future<void> _requestDevicePermission() async {
+    await ref.read(deadlineNotificationServiceProvider).requestPermission();
+    ref.invalidate(notificationPermissionProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final prefsAsync = ref.watch(notificationPreferencesControllerProvider);
+    final permissionAsync = ref.watch(notificationPermissionProvider);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -25,72 +60,123 @@ class _NotificationSettingsScreenState
           children: [
             _SettingsHeader(),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 25, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _SettingsSectionLabel('IN-APP PREFERENCES'),
-                    const SizedBox(height: 10),
-                    _PreferencesCard(
-                      preferences: [
-                        _Preference(
-                          icon: Icons.access_time_outlined,
-                          title: 'Deadline reminders',
-                          description:
-                              'Reminders for saved and managed\ncompetitions.',
-                          value: _deadlines,
-                          onChanged: (value) =>
-                              setState(() => _deadlines = value),
+              child: prefsAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Unable to load notification settings',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
+                          ),
                         ),
-                        _Preference(
-                          icon: Icons.auto_awesome,
-                          title: 'Relevant competitions',
-                          description:
-                              'Recommendations based on your\ninterests.',
-                          value: _relevant,
-                          onChanged: (value) =>
-                              setState(() => _relevant = value),
-                        ),
-                        _Preference(
-                          icon: Icons.emoji_events_outlined,
-                          title: 'Competition updates',
-                          description: 'Schedule and organizer\nannouncements.',
-                          value: _updates,
-                          onChanged: (value) =>
-                              setState(() => _updates = value),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () => ref.invalidate(
+                            notificationPreferencesControllerProvider,
+                          ),
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 22),
-                    const _SettingsSectionLabel('DEVICE PERMISSION'),
-                    const SizedBox(height: 10),
-                    const _PermissionCard(),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 47,
-                      child: FilledButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Preferences saved')),
-                          );
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFD60935),
-                          elevation: 0,
-                          shadowColor: AppColors.primary.withValues(
-                            alpha: 0.35,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                data: (loadedPrefs) {
+                  final prefs = _draft ?? loadedPrefs;
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 25, 20, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _SettingsSectionLabel('IN-APP PREFERENCES'),
+                        const SizedBox(height: 10),
+                        _PreferencesCard(
+                          preferences: [
+                            _Preference(
+                              icon: Icons.access_time_outlined,
+                              title: 'Deadline reminders',
+                              description:
+                                  'Reminders for saved and managed\ncompetitions.',
+                              value: prefs.deadlineReminders,
+                              onChanged: (value) => setState(
+                                () => _draft = prefs.copyWith(
+                                  deadlineReminders: value,
+                                ),
+                              ),
+                            ),
+                            _Preference(
+                              icon: Icons.auto_awesome,
+                              title: 'Relevant competitions',
+                              description:
+                                  'Recommendations based on your\ninterests.',
+                              value: prefs.relevantCompetitions,
+                              onChanged: (value) => setState(
+                                () => _draft = prefs.copyWith(
+                                  relevantCompetitions: value,
+                                ),
+                              ),
+                            ),
+                            _Preference(
+                              icon: Icons.emoji_events_outlined,
+                              title: 'Competition updates',
+                              description:
+                                  'Schedule and organizer\nannouncements.',
+                              value: prefs.competitionUpdates,
+                              onChanged: (value) => setState(
+                                () => _draft = prefs.copyWith(
+                                  competitionUpdates: value,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        const _SettingsSectionLabel('DEVICE PERMISSION'),
+                        const SizedBox(height: 10),
+                        _PermissionCard(
+                          permissionState: permissionAsync.valueOrNull,
+                          onTap: _requestDevicePermission,
+                        ),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 47,
+                          child: FilledButton(
+                            onPressed: _saving
+                                ? null
+                                : () => _savePreferences(prefs),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFD60935),
+                              elevation: 0,
+                              shadowColor: AppColors.primary.withValues(
+                                alpha: 0.35,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text('Save Preferences'),
                           ),
                         ),
-                        child: const Text('Save Preferences'),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ],
@@ -254,60 +340,81 @@ class _PreferenceRow extends StatelessWidget {
 }
 
 class _PermissionCard extends StatelessWidget {
-  const _PermissionCard();
+  const _PermissionCard({
+    required this.permissionState,
+    required this.onTap,
+  });
+
+  final NotificationPermissionState? permissionState;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 84,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    final (label, color) = switch (permissionState) {
+      NotificationPermissionState.granted => ('Allowed', AppColors.success),
+      NotificationPermissionState.denied => ('Denied', AppColors.primary),
+      NotificationPermissionState.notDetermined => ('Not set', AppColors.muted),
+      null => ('Checking...', AppColors.muted),
+    };
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        side: const BorderSide(color: AppColors.border),
       ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.notifications_none,
-            color: AppColors.textSecondary,
-            size: 22,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'System notifications',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF292C34),
-                  ),
+      child: InkWell(
+        onTap: permissionState == NotificationPermissionState.granted
+            ? null
+            : onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 84,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.notifications_none,
+                color: AppColors.textSecondary,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'System notifications',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF292C34),
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Permission is controlled by your device,\nseparately from preferences above.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: Color(0xFF8C95A4),
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 3),
-                Text(
-                  'Permission is controlled by your device,\nseparately from preferences above.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.35,
-                    color: Color(0xFF8C95A4),
-                  ),
+              ),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const Text(
-            'Allowed',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.success,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
