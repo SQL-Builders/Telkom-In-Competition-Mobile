@@ -1,580 +1,153 @@
 import 'package:app/app/theme/app_theme.dart';
-import 'package:app/core/notifications/deadline_notification_service.dart';
-import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
-import 'package:app/features/my_competitions/presentation/widgets/notification_permission_card.dart';
-import 'package:app/features/notifications/domain/app_notification.dart';
-import 'package:app/features/notifications/presentation/providers/notifications_providers.dart';
+import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Full-screen Notifications inbox pushed above the bottom navigation shell.
+import '../../domain/app_notification.dart';
+import '../providers/notification_providers.dart';
+
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final asyncNotifications = ref.watch(notificationsControllerProvider);
-    final hasUnread = ref.watch(hasUnreadNotificationsProvider);
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          _NotificationsHeader(
-            hasUnread: hasUnread,
-            onBack: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/home');
-              }
-            },
-            onMarkAllRead: hasUnread
-                ? () => _handleMarkAllRead(context, ref)
-                : null,
-            onOpenSettings: () => _openSettingsSheet(context),
-          ),
-          Expanded(
-            child: asyncNotifications.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-              error: (error, stackTrace) => CompetitionErrorState(
-                onRetry: () => ref
-                    .read(notificationsControllerProvider.notifier)
-                    .refresh(),
-              ),
-              data: (notifications) {
-                if (notifications.isEmpty) {
-                  return const _EmptyNotificationsState();
-                }
-
-                final todayItems = notifications
-                    .where((item) => item.group == NotificationGroup.today)
-                    .toList(growable: false);
-                final earlierItems = notifications
-                    .where((item) => item.group == NotificationGroup.earlier)
-                    .toList(growable: false);
-
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
-                  children: [
-                    if (todayItems.isNotEmpty) ...[
-                      _SectionLabel(label: NotificationGroup.today.label),
-                      const SizedBox(height: 12),
-                      for (var i = 0; i < todayItems.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 12),
-                        _NotificationCard(
-                          notification: todayItems[i],
-                          onTap: () => _handleNotificationTap(
-                            context,
-                            ref,
-                            todayItems[i],
-                          ),
-                        ),
-                      ],
-                    ],
-                    if (todayItems.isNotEmpty && earlierItems.isNotEmpty)
-                      const SizedBox(height: 22),
-                    if (earlierItems.isNotEmpty) ...[
-                      _SectionLabel(label: NotificationGroup.earlier.label),
-                      const SizedBox(height: 12),
-                      for (var i = 0; i < earlierItems.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 12),
-                        _NotificationCard(
-                          notification: earlierItems[i],
-                          onTap: () => _handleNotificationTap(
-                            context,
-                            ref,
-                            earlierItems[i],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _handleMarkAllRead(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _markAllRead(BuildContext context, WidgetRef ref) async {
     try {
       await ref.read(notificationsControllerProvider.notifier).markAllAsRead();
     } catch (_) {
-      messenger.showSnackBar(
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not mark notifications as read. Please try again.'),
+          content: Text('Failed to mark notifications as read.'),
         ),
       );
     }
   }
 
-  Future<void> _handleNotificationTap(
+  Future<void> _onTapNotification(
     BuildContext context,
     WidgetRef ref,
-    AppNotification notification,
+    AppNotification item,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref
-          .read(notificationsControllerProvider.notifier)
-          .markAsRead(notification.id);
-    } catch (_) {
-      // Keep navigation responsive even if marking as read fails.
-    }
-    if (!context.mounted) return;
-
-    final competitionId = notification.competitionId;
-    if (competitionId != null && competitionId.isNotEmpty) {
-      context.push('/my-competitions/${Uri.encodeComponent(competitionId)}');
-      return;
-    }
-
-    final targetRoute = notification.targetRoute;
-    if (targetRoute != null && targetRoute.isNotEmpty) {
-      context.go(targetRoute);
-      return;
+    if (!item.isRead) {
+      try {
+        await ref
+            .read(notificationsControllerProvider.notifier)
+            .markAsRead(item.id);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to update notification status.'),
+            ),
+          );
+        }
+      }
     }
 
-    if (notification.type == NotificationType.teamInvitation) {
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Team invitations are not available yet.'),
-        ),
-      );
+    final competitionId = item.competitionId;
+    if (context.mounted && competitionId != null && competitionId.isNotEmpty) {
+      context.push('/my-competitions/$competitionId');
     }
   }
-
-  Future<void> _openSettingsSheet(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => const _NotificationSettingsSheet(),
-    );
-  }
-}
-
-class _NotificationsHeader extends StatelessWidget {
-  const _NotificationsHeader({
-    required this.hasUnread,
-    required this.onBack,
-    required this.onMarkAllRead,
-    required this.onOpenSettings,
-  });
-
-  final bool hasUnread;
-  final VoidCallback onBack;
-  final VoidCallback? onMarkAllRead;
-  final VoidCallback onOpenSettings;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-          child: Row(
-            children: [
-              _HeaderIconButton(
-                tooltip: 'Back',
-                icon: Icons.chevron_left_rounded,
-                iconSize: 22,
-                onTap: onBack,
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Text(
-                  'Notifications',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: onMarkAllRead,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notificationsAsync = ref.watch(notificationsControllerProvider);
+    final unreadCount = ref.watch(unreadNotificationCountProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _PageHeader(
+              title: 'Notifications',
+              action: TextButton(
+                onPressed: unreadCount > 0
+                    ? () => _markAllRead(context, ref)
+                    : null,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  disabledForegroundColor: AppColors.muted,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text('Mark all read'),
               ),
-              const SizedBox(width: 6),
-              _HeaderIconButton(
-                tooltip: 'Notification settings',
+              trailing: _HeaderButton(
                 icon: Icons.settings_outlined,
-                iconSize: 20,
-                onTap: onOpenSettings,
+                label: 'Notification settings',
+                onTap: () => context.push('/notification-settings'),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({
-    required this.tooltip,
-    required this.icon,
-    required this.iconSize,
-    required this.onTap,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final double iconSize;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
             ),
-            child: Icon(icon, size: iconSize, color: AppColors.ink),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.0,
-        color: AppColors.muted,
-      ),
-    );
-  }
-}
-
-class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.notification, required this.onTap});
-
-  final AppNotification notification;
-  final VoidCallback onTap;
-
-  static const _unreadSurface = Color(0xFFFFF8F9);
-  static const _unreadBorder = Color(0xFFFAD8DF);
-
-  @override
-  Widget build(BuildContext context) {
-    final isUnread = !notification.isRead;
-
-    return Material(
-      color: isUnread ? _unreadSurface : AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isUnread ? _unreadBorder : AppColors.border,
-            ),
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(12),
+            Expanded(
+              child: notificationsAsync.when(
+                skipLoadingOnRefresh: false,
+                loading: () => const NotificationSkeletonList(),
+                error: (error, _) => _ErrorState(
+                  onRetry: () => ref
+                      .read(notificationsControllerProvider.notifier)
+                      .refresh(),
                 ),
-                child: Icon(
-                  _iconFor(notification.type),
-                  size: 20,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                data: (items) {
+                  if (items.isEmpty) {
+                    return RefreshIndicator(
+                      onRefresh: () => ref
+                          .read(notificationsControllerProvider.notifier)
+                          .refresh(),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 80, 20, 24),
+                        children: const [_EmptyState()],
+                      ),
+                    );
+                  }
+
+                  final now = DateTime.now();
+                  final today = items
+                      .where((item) => item.isSameDayAs(now))
+                      .toList(growable: false);
+                  final earlier = items
+                      .where((item) => !item.isSameDayAs(now))
+                      .toList(growable: false);
+
+                  return RefreshIndicator(
+                    onRefresh: () => ref
+                        .read(notificationsControllerProvider.notifier)
+                        .refresh(),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
                       children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
-                              height: 1.25,
+                        if (today.isNotEmpty) ...[
+                          const _SectionLabel('TODAY'),
+                          const SizedBox(height: 11),
+                          for (var i = 0; i < today.length; i++) ...[
+                            _NotificationCard(
+                              item: today[i],
+                              onTap: () =>
+                                  _onTapNotification(context, ref, today[i]),
                             ),
-                          ),
-                        ),
-                        if (isUnread) ...[
-                          const SizedBox(width: 10),
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(top: 5),
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
+                            if (i < today.length - 1 || earlier.isNotEmpty)
+                              const SizedBox(height: 10),
+                          ],
+                        ],
+                        if (earlier.isNotEmpty) ...[
+                          const _SectionLabel('EARLIER'),
+                          const SizedBox(height: 11),
+                          for (var i = 0; i < earlier.length; i++) ...[
+                            _NotificationCard(
+                              item: earlier[i],
+                              onTap: () =>
+                                  _onTapNotification(context, ref, earlier[i]),
                             ),
-                          ),
+                            if (i < earlier.length - 1)
+                              const SizedBox(height: 10),
+                          ],
                         ],
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      notification.message,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textSecondary,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      notification.timeLabel,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  IconData _iconFor(NotificationType type) {
-    return switch (type) {
-      NotificationType.deadlineReminder => Icons.access_time_rounded,
-      NotificationType.competitionUpdate => Icons.calendar_today_outlined,
-      NotificationType.teamInvitation => Icons.person_outline_rounded,
-      NotificationType.recommendation => Icons.auto_awesome_outlined,
-    };
-  }
-}
-
-class _EmptyNotificationsState extends StatelessWidget {
-  const _EmptyNotificationsState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(
-                  Icons.notifications_none_rounded,
-                  size: 28,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'No notifications yet',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Deadline reminders, competition updates, and invitations will appear here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NotificationSettingsSheet extends ConsumerStatefulWidget {
-  const _NotificationSettingsSheet();
-
-  @override
-  ConsumerState<_NotificationSettingsSheet> createState() =>
-      _NotificationSettingsSheetState();
-}
-
-class _NotificationSettingsSheetState
-    extends ConsumerState<_NotificationSettingsSheet> {
-  NotificationPermissionState? _permission;
-  bool _requestingPermission = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadPermissionState();
-  }
-
-  Future<void> _loadPermissionState() async {
-    NotificationPermissionState permission;
-    try {
-      permission = await ref
-          .read(deadlineNotificationServiceProvider)
-          .getPermissionState();
-    } catch (_) {
-      permission = NotificationPermissionState.notDetermined;
-    }
-    if (!mounted) return;
-    setState(() => _permission = permission);
-  }
-
-  Future<void> _requestPermission() async {
-    if (_requestingPermission) return;
-    setState(() => _requestingPermission = true);
-    NotificationPermissionState result;
-    try {
-      result = await ref
-          .read(deadlineNotificationServiceProvider)
-          .requestPermission();
-    } catch (_) {
-      result = NotificationPermissionState.notDetermined;
-    }
-    if (!mounted) return;
-    setState(() {
-      _permission = result;
-      _requestingPermission = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final prefs = ref.watch(notificationPreferencesProvider);
-    final prefsNotifier = ref.read(notificationPreferencesProvider.notifier);
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Notification Settings',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 14),
-            NotificationPermissionCard(
-              state: _permission,
-              busy: _requestingPermission,
-              onRequestPermission: _requestPermission,
-            ),
-            const SizedBox(height: 14),
-            _PreferenceTile(
-              title: 'Registration deadline reminders',
-              value: prefs.deadlineReminders,
-              onChanged: (value) => prefsNotifier.state = prefs.copyWith(
-                deadlineReminders: value,
-              ),
-            ),
-            _PreferenceTile(
-              title: 'Competition updates',
-              value: prefs.competitionUpdates,
-              onChanged: (value) => prefsNotifier.state = prefs.copyWith(
-                competitionUpdates: value,
-              ),
-            ),
-            _PreferenceTile(
-              title: 'Team invitations',
-              value: prefs.teamInvitations,
-              onChanged: (value) => prefsNotifier.state = prefs.copyWith(
-                teamInvitations: value,
-              ),
-            ),
-            _PreferenceTile(
-              title: 'New competition recommendations',
-              value: prefs.recommendations,
-              onChanged: (value) => prefsNotifier.state = prefs.copyWith(
-                recommendations: value,
+                  );
+                },
               ),
             ),
           ],
@@ -584,31 +157,307 @@ class _NotificationSettingsSheetState
   }
 }
 
-class _PreferenceTile extends StatelessWidget {
-  const _PreferenceTile({
-    required this.title,
-    required this.value,
-    required this.onChanged,
-  });
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({required this.item, required this.onTap});
 
-  final String title;
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  final AppNotification item;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.ink,
+    final isUnread = !item.isRead;
+    return Material(
+      color: isUnread ? const Color(0xFFFFF9FA) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(15),
+        side: BorderSide(
+          color: isUnread ? const Color(0xFFFFC9D3) : AppColors.border,
         ),
       ),
-      value: value,
-      onChanged: onChanged,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 112),
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _IconTile(icon: item.type.icon),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title, style: _titleStyle),
+                    const SizedBox(height: 3),
+                    Text(item.message, style: _bodyStyle),
+                    const SizedBox(height: 5),
+                    Text(_formatRelativeTime(item.createdAt), style: _timeStyle),
+                  ],
+                ),
+              ),
+              if (isUnread)
+                Container(
+                  width: 7,
+                  height: 7,
+                  margin: const EdgeInsets.only(top: 1, left: 8),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.notifications_none_rounded,
+          size: 48,
+          color: AppColors.muted,
+        ),
+        SizedBox(height: 12),
+        Text(
+          'No notifications yet',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+        ),
+        SizedBox(height: 6),
+        Text(
+          'Updates about deadlines, teams, and competitions will appear here.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Unable to load notifications',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onRetry,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _formatRelativeTime(DateTime createdAt) {
+  final now = DateTime.now();
+  final diff = now.difference(createdAt);
+
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24 &&
+      createdAt.year == now.year &&
+      createdAt.month == now.month &&
+      createdAt.day == now.day) {
+    return '${diff.inHours} hours ago';
+  }
+
+  final yesterday = now.subtract(const Duration(days: 1));
+  if (createdAt.year == yesterday.year &&
+      createdAt.month == yesterday.month &&
+      createdAt.day == yesterday.day) {
+    return 'Yesterday';
+  }
+
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${createdAt.day} ${months[createdAt.month - 1]}';
+}
+
+class _PageHeader extends StatelessWidget {
+  const _PageHeader({
+    required this.title,
+    required this.trailing,
+    required this.action,
+  });
+
+  final String title;
+  final Widget trailing;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 80,
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          _HeaderButton(
+            icon: Icons.chevron_left,
+            label: 'Back',
+            onTap: () => context.pop(),
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+          action,
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(11),
+          side: const BorderSide(color: AppColors.borderStrong),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(11),
+          child: SizedBox(
+            width: icon == Icons.chevron_left ? 38 : 34,
+            height: 38,
+            child: Icon(icon, size: icon == Icons.chevron_left ? 24 : 19),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IconTile extends StatelessWidget {
+  const _IconTile({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: AppColors.primary, size: 20),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+        color: AppColors.muted,
+      ),
+    );
+  }
+}
+
+const _titleStyle = TextStyle(
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+  height: 1.25,
+  color: Color(0xFF252932),
+);
+
+const _bodyStyle = TextStyle(
+  fontSize: 14,
+  height: 1.35,
+  color: Color(0xFF596170),
+);
+
+const _timeStyle = TextStyle(fontSize: 12, color: Color(0xFF8B93A1));

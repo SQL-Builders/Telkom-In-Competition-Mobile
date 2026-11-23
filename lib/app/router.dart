@@ -11,6 +11,7 @@ import 'package:app/features/my_competitions/presentation/screen/competition_det
 import 'package:app/features/my_competitions/presentation/screen/deadline_reminder_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/my_competitions/presentation/screen/update_status_screen.dart';
+import 'package:app/features/notifications/presentation/screen/notification_settings_screen.dart';
 import 'package:app/features/notifications/presentation/screen/notifications_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
@@ -60,6 +61,16 @@ final appRouter = GoRouter(
     ),
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(
+      path: '/notifications',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/notification-settings',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const NotificationSettingsScreen(),
+    ),
+    GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
     ),
@@ -74,12 +85,6 @@ final appRouter = GoRouter(
       name: 'bookmarks',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const BookmarksScreen(),
-    ),
-    GoRoute(
-      path: '/notifications',
-      name: 'notifications',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const NotificationsScreen(),
     ),
     // Competition Detail spec §13: full-screen route pushed above the shell so
     // the bottom action area is not covered by the bottom navigation. The

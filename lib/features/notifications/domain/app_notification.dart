@@ -1,77 +1,90 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
-/// Category of an in-app notification, controlling its leading icon and tap
-/// behavior.
+/// Category of an in-app notification stored in Supabase `notifications`.
 enum NotificationType {
-  deadlineReminder,
-  competitionUpdate,
-  teamInvitation,
-  recommendation,
+  deadline,
+  update,
+  team,
+  recommendation;
+
+  static NotificationType fromWire(String? value) {
+    switch (value) {
+      case 'deadline':
+        return NotificationType.deadline;
+      case 'team':
+        return NotificationType.team;
+      case 'recommendation':
+        return NotificationType.recommendation;
+      case 'update':
+      default:
+        return NotificationType.update;
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case NotificationType.deadline:
+        return Icons.access_time_outlined;
+      case NotificationType.update:
+        return Icons.calendar_today_outlined;
+      case NotificationType.team:
+        return Icons.person_outline;
+      case NotificationType.recommendation:
+        return Icons.auto_awesome;
+    }
+  }
 }
 
-/// Time-bucket section shown on the Notifications screen.
-enum NotificationGroup {
-  today('TODAY'),
-  earlier('EARLIER');
-
-  const NotificationGroup(this.label);
-
-  /// Uppercase section header label displayed above the group's cards.
-  final String label;
-}
-
-/// Immutable domain model representing a single notification item.
-@immutable
+/// Immutable notification record backed by Supabase `public.notifications`.
 class AppNotification {
   const AppNotification({
     required this.id,
     required this.type,
-    required this.group,
     required this.title,
     required this.message,
-    required this.timeLabel,
-    this.isRead = false,
+    required this.isRead,
+    required this.createdAt,
     this.competitionId,
-    this.targetRoute,
   });
 
   final String id;
   final NotificationType type;
-  final NotificationGroup group;
   final String title;
   final String message;
-  final String timeLabel;
   final bool isRead;
-
-  /// Optional competition identifier for deep-linking to
-  /// `/my-competitions/:competitionId`.
+  final DateTime createdAt;
   final String? competitionId;
 
-  /// Optional fallback route (e.g. `/explore`) when no competition detail is
-  /// linked.
-  final String? targetRoute;
-
-  AppNotification copyWith({
-    String? id,
-    NotificationType? type,
-    NotificationGroup? group,
-    String? title,
-    String? message,
-    String? timeLabel,
-    bool? isRead,
-    String? competitionId,
-    String? targetRoute,
-  }) {
+  factory AppNotification.fromMap(Map<String, dynamic> map) {
+    final createdRaw = map['created_at'] as String?;
     return AppNotification(
-      id: id ?? this.id,
-      type: type ?? this.type,
-      group: group ?? this.group,
-      title: title ?? this.title,
-      message: message ?? this.message,
-      timeLabel: timeLabel ?? this.timeLabel,
+      id: map['id'] as String,
+      type: NotificationType.fromWire(map['type'] as String?),
+      title: (map['title'] as String?) ?? '',
+      message: (map['message'] as String?) ?? '',
+      isRead: (map['is_read'] as bool?) ?? false,
+      competitionId: map['competition_id'] as String?,
+      createdAt: createdRaw != null
+          ? DateTime.parse(createdRaw).toLocal()
+          : DateTime.now(),
+    );
+  }
+
+  bool isSameDayAs(DateTime reference) {
+    return createdAt.year == reference.year &&
+        createdAt.month == reference.month &&
+        createdAt.day == reference.day;
+  }
+
+  AppNotification copyWith({bool? isRead}) {
+    return AppNotification(
+      id: id,
+      type: type,
+      title: title,
+      message: message,
       isRead: isRead ?? this.isRead,
-      competitionId: competitionId ?? this.competitionId,
-      targetRoute: targetRoute ?? this.targetRoute,
+      createdAt: createdAt,
+      competitionId: competitionId,
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:app/features/my_competitions/presentation/providers/my_competiti
 import 'package:app/features/my_competitions/presentation/utils/my_competitions_formatters.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_badge.dart';
+import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,21 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String _selectedCategory = 'All';
+  bool _isRefreshing = false;
+
+  Future<void> _handleRefresh() async {
+    setState(() => _isRefreshing = true);
+    try {
+      await Future.wait([
+        ref.read(myCompetitionsControllerProvider.notifier).refresh(),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
 
   static const List<String> _categories = [
     'All',
@@ -69,9 +85,15 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
             final savedItems = _buildSavedItems(participations, exploreState);
             final filteredItems = _filterItems(savedItems);
 
-            return CustomScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
+            return RefreshIndicator(
+              onRefresh: _handleRefresh,
+              child: _isRefreshing
+                  ? const CompetitionCardSkeletonList()
+                  : CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
                 SliverToBoxAdapter(
                   child: ColoredBox(
                     color: AppColors.surface,
@@ -166,6 +188,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                     ),
                   ),
               ],
+              ),
             );
           },
         ),

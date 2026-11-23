@@ -1,5 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
-import 'package:app/features/notifications/presentation/providers/notifications_providers.dart';
+import 'package:app/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,8 +9,7 @@ class HomeHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hasUnread = ref.watch(hasUnreadNotificationsProvider);
-
+    final unreadCount = ref.watch(unreadNotificationCountProvider);
     return Row(
       children: [
         Container(
@@ -56,7 +55,7 @@ class HomeHeader extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -65,12 +64,11 @@ class HomeHeader extends ConsumerWidget {
           ),
           child: Stack(
             children: [
-              if (hasUnread)
+              if (unreadCount > 0)
                 Positioned(
                   top: 6,
                   right: 8,
                   child: Container(
-                    key: const ValueKey('home_notifications_unread_dot'),
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
@@ -79,6 +77,7 @@ class HomeHeader extends ConsumerWidget {
                     ),
                   ),
                 ),
+
               IconButton(
                 onPressed: () => context.push('/notifications'),
                 padding: EdgeInsets.zero,
