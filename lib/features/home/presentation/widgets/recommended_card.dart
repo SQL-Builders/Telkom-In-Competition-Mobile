@@ -35,24 +35,43 @@ class RecommendedCard extends StatelessWidget {
             children: [
               AspectRatio(
                 aspectRatio: 1.35,
-                child: Container(
-                  decoration: BoxDecoration(color: AppColors.primary),
-                  padding: EdgeInsets.all(40),
-                  child: Image.asset(
-                    image,
-                    width: double.infinity,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: const Color(0xFFFFEAF0),
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.emoji_events_rounded,
-                          size: 42,
-                          color: Color(0xFFEC1747),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(15),
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        image,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: AppColors.primaryLight,
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.emoji_events_rounded,
+                              size: 42,
+                              color: AppColors.primary,
+                            ),
+                          );
+                        },
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x00000000),
+                              Color(0x1F000000),
+                            ],
+                          ),
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
                 ),
               ),

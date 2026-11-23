@@ -28,28 +28,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final List<Map<String, String>> _recommendedCompetitions = [
     {
       'id': 'competition-3',
-      'image': 'assets/icons/uiux-icon.png',
+      'image': 'assets/images/recommended_innovation.jpg',
       'title': 'National Innovation Competition',
       'category': 'Innovation',
       'deadline': '28 Mar 2027',
     },
     {
       'id': 'competition-1',
-      'image': 'assets/icons/dataScience-icon.png',
+      'image': 'assets/images/recommended_uiux.jpg',
       'title': 'National UI/UX Design Challenge',
       'category': 'UI/UX Design',
       'deadline': '04 Apr 2027',
     },
     {
       'id': 'competition-4',
-      'image': 'assets/icons/uiux-icon.png',
+      'image': 'assets/images/recommended_datascience.jpg',
       'title': 'National Data Science Challenge',
       'category': 'Data Science',
       'deadline': '15 Apr 2027',
     },
     {
       'id': 'competition-2',
-      'image': 'assets/icons/dataScience-icon.png',
+      'image': 'assets/images/recommended_business.jpg',
       'title': 'Business Plan Competition',
       'category': 'Business',
       'deadline': '20 Apr 2027',
