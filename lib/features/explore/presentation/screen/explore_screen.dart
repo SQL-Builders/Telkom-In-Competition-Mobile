@@ -2,6 +2,7 @@ import 'package:app/app/theme/app_theme.dart';
 import 'package:app/features/explore/data/models/competition.dart';
 import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:app/features/explore/presentation/widgets/competition_card.dart';
+import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +15,19 @@ class ExploreScreen extends ConsumerStatefulWidget {
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   late final TextEditingController _searchController;
+  bool _isRefreshing = false;
+
+  Future<void> _handleRefresh() async {
+    setState(() => _isRefreshing = true);
+    try {
+      ref.invalidate(exploreControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -48,9 +62,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Column(
+        child: RefreshIndicator(
+          onRefresh: _handleRefresh,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ColoredBox(
@@ -101,7 +118,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   children: [
                     const _TeammateBanner(),
                     const SizedBox(height: 18),
-                    CompetitionResults(
+                    if (_isRefreshing)
+                      const CompetitionCardSkeletonList(
+                        count: 3,
+                        padding: EdgeInsets.zero,
+                        shrinkWrap: true,
+                        physics: NeverScrollableScrollPhysics(),
+                      )
+                    else
+                      CompetitionResults(
                       onClearFilters: () {
                         _searchController.clear();
                         ref
@@ -114,6 +139,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -458,7 +484,7 @@ class _TeammateBanner extends StatelessWidget {
 }
 
 class CompetitionResults extends ConsumerWidget {
-  const CompetitionResults({ required this.onClearFilters});
+  const CompetitionResults({super.key, required this.onClearFilters});
 
   final VoidCallback onClearFilters;
 

@@ -11,17 +11,40 @@ import 'package:app/features/my_competitions/presentation/widgets/competition_em
 import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_badge.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_filter_tabs.dart';
+import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Branch root of the "My Competitions" tab: a status-filtered participation
 /// list (PRD §6/§7, FR-01..FR-08).
-class MyCompetitionsScreen extends ConsumerWidget {
+class MyCompetitionsScreen extends ConsumerStatefulWidget {
   const MyCompetitionsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyCompetitionsScreen> createState() =>
+      _MyCompetitionsScreenState();
+}
+
+class _MyCompetitionsScreenState extends ConsumerState<MyCompetitionsScreen> {
+  bool _isRefreshing = false;
+
+  Future<void> _handleRefresh() async {
+    setState(() => _isRefreshing = true);
+    try {
+      await Future.wait([
+        ref.read(myCompetitionsControllerProvider.notifier).refresh(),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final asyncParticipations = ref.watch(myCompetitionsControllerProvider);
 
     return Scaffold(
@@ -61,10 +84,27 @@ class MyCompetitionsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Expanded(
-                  child: filtered.isEmpty
-                      ? const CompetitionEmptyState()
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(16),
+                  child: RefreshIndicator(
+                    onRefresh: _handleRefresh,
+                    child: _isRefreshing
+                        ? const CompetitionCardSkeletonList()
+                        : filtered.isEmpty
+                        ? LayoutBuilder(
+                            builder: (context, constraints) =>
+                                SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: const CompetitionEmptyState(),
+                                  ),
+                                ),
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
                           itemCount: filtered.length,
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 12),
@@ -125,6 +165,7 @@ class MyCompetitionsScreen extends ConsumerWidget {
                             );
                           },
                         ),
+                  ),
                 ),
               ],
             );

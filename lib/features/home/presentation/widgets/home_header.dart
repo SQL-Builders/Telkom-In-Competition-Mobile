@@ -1,12 +1,15 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class HomeHeader extends StatelessWidget {
-  const new({super.key});
+class HomeHeader extends ConsumerWidget {
+  const HomeHeader({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadCount = ref.watch(unreadNotificationCountProvider);
     return Row(
       children: [
         Container(
@@ -61,21 +64,22 @@ class HomeHeader extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              Positioned(
-                top: 6,
-                right: 8,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(10),
+              if (unreadCount > 0)
+                Positioned(
+                  top: 6,
+                  right: 8,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
 
               IconButton(
-                onPressed: () {},
+                onPressed: () => context.push('/notifications'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                 visualDensity: VisualDensity.compact,

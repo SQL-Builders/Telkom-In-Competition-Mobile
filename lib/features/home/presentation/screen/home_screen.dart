@@ -3,6 +3,9 @@ import 'package:app/features/home/presentation/widgets/category_item.dart';
 import 'package:app/features/home/presentation/widgets/competition_banner_carousel.dart';
 import 'package:app/features/home/presentation/widgets/home_header.dart';
 import 'package:app/features/home/presentation/widgets/recommended_card.dart';
+import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:app/shared/widgets/text_field_custom.dart';
 import 'package:app/shared/widgets/title_subtitle.dart';
 import 'package:flutter/material.dart';
@@ -28,28 +31,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final List<Map<String, String>> _recommendedCompetitions = [
     {
       'id': 'competition-3',
-      'image': 'assets/icons/uiux-icon.png',
+      'image': 'assets/images/recommended_innovation.jpg',
       'title': 'National Innovation Competition',
       'category': 'Innovation',
       'deadline': '28 Mar 2027',
     },
     {
       'id': 'competition-1',
-      'image': 'assets/icons/dataScience-icon.png',
+      'image': 'assets/images/recommended_uiux.jpg',
       'title': 'National UI/UX Design Challenge',
       'category': 'UI/UX Design',
       'deadline': '04 Apr 2027',
     },
     {
       'id': 'competition-4',
-      'image': 'assets/icons/uiux-icon.png',
+      'image': 'assets/images/recommended_datascience.jpg',
       'title': 'National Data Science Challenge',
       'category': 'Data Science',
       'deadline': '15 Apr 2027',
     },
     {
       'id': 'competition-2',
-      'image': 'assets/icons/dataScience-icon.png',
+      'image': 'assets/images/recommended_business.jpg',
       'title': 'Business Plan Competition',
       'category': 'Business',
       'deadline': '20 Apr 2027',
@@ -103,6 +106,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
+  bool _isRefreshing = false;
+
+  Future<void> _refreshHome() async {
+    setState(() => _isRefreshing = true);
+    try {
+      await Future.wait([
+        ref.read(notificationsControllerProvider.notifier).refresh(),
+        ref.read(myCompetitionsControllerProvider.notifier).refresh(),
+        Future<void>.delayed(const Duration(milliseconds: 350)),
+      ]);
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _searchQuery.trim().toLowerCase();
@@ -139,9 +159,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: ScrollConfiguration(
-          behavior: const ScrollBehavior().copyWith(overscroll: false),
+        body: RefreshIndicator(
+          onRefresh: _refreshHome,
           child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             child: SizedBox(
               width: double.infinity,
               child: Stack(
@@ -579,7 +600,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             const SizedBox(height: 12),
 
-                            GridView.builder(
+                            if (_isRefreshing)
+                              SkeletonShimmer(
+                                child: GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: 4,
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        crossAxisSpacing: 12,
+                                        mainAxisSpacing: 12,
+                                        childAspectRatio: 0.68,
+                                      ),
+                                  itemBuilder: (_, _) => Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: const Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        SkeletonBox(
+                                          height: 110,
+                                          borderRadius: 10,
+                                        ),
+                                        SizedBox(height: 10),
+                                        SkeletonBox(height: 14, width: 110),
+                                        SizedBox(height: 6),
+                                        SkeletonBox(height: 12, width: 80),
+                                        Spacer(),
+                                        SkeletonBox(height: 12, width: 90),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              GridView.builder(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: _recommendedCompetitions.length,

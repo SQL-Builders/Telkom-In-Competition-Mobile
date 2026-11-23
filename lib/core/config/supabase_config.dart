@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,17 +12,24 @@ class SupabaseConfig {
   static final ValueNotifier<int> authStateListenable = ValueNotifier<int>(0);
 
   static Future<void> initialize() async {
+    // Priority 1: Compile-time injection via --dart-define-from-file=.env
     String url = const String.fromEnvironment('SUPABASE_URL');
     String key = const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+    // Priority 2: Runtime fallback via flutter_dotenv (only if env vars empty)
     if (url.isEmpty || key.isEmpty) {
-      if (!dotenv.isInitialized) {
-        try {
+      try {
+        if (!dotenv.isInitialized) {
           await dotenv.load(fileName: '.env');
-        } catch (_) {}
+        }
+        url = url.isNotEmpty ? url : (dotenv.env['SUPABASE_URL'] ?? '');
+        key = key.isNotEmpty
+            ? key
+            : (dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ?? '');
+      } catch (_) {
+        // .env not available as asset (e.g., Flutter Web without asset bundle).
+        // Rely on --dart-define-from-file or environment variables instead.
       }
-      url = url.isNotEmpty ? url : (dotenv.env['SUPABASE_URL'] ?? '');
-      key = key.isNotEmpty ? key : (dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ?? '');
     }
 
     if (url.isEmpty || key.isEmpty) {
@@ -61,5 +67,3 @@ class SupabaseConfig {
     return true;
   }
 }
-
-
