@@ -1,4 +1,6 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/features/profile/presentation/screen/achievements_screen.dart';
+import 'package:app/features/profile/presentation/screen/edit_profile_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,15 @@ void main() {
       child: MaterialApp(
         theme: AppTheme.light,
         home: const ProfileScreen(),
+      ),
+    );
+  }
+
+  Widget buildEditProfileSubject() {
+    return ProviderScope(
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: const EditProfileScreen(),
       ),
     );
   }
@@ -52,42 +63,63 @@ void main() {
     );
   });
 
-  testWidgets('tapping +2 more expands and collapses extra skills', (
+  testWidgets('tapping Edit Profile navigates to EditProfileScreen', (
     tester,
   ) async {
     await tester.pumpWidget(buildSubject());
 
-    expect(find.text('Flutter'), findsNothing);
-    expect(find.text('Product Design'), findsNothing);
-
-    await tester.tap(find.text('+2 more'));
+    final editProfileTile = find.text('Edit Profile');
+    await tester.ensureVisible(editProfileTile);
+    await tester.tap(editProfileTile);
     await tester.pumpAndSettle();
 
-    expect(find.text('Flutter'), findsOneWidget);
-    expect(find.text('Product Design'), findsOneWidget);
-    expect(find.text('Show less'), findsOneWidget);
-
-    await tester.tap(find.text('Show less'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Flutter'), findsNothing);
-    expect(find.text('+2 more'), findsOneWidget);
+    expect(find.byType(EditProfileScreen), findsOneWidget);
+    expect(find.text('Change photo'), findsOneWidget);
+    expect(find.text('Full name'), findsOneWidget);
+    expect(find.text('Email address'), findsOneWidget);
+    expect(find.text('University'), findsOneWidget);
+    expect(find.text('Study program'), findsOneWidget);
+    expect(find.text('Short bio'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
   });
 
-  testWidgets('tapping Team Finder shows coming soon dialog', (tester) async {
-    await tester.pumpWidget(buildSubject());
+  testWidgets('renders EditProfileScreen directly with initial values', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildEditProfileSubject());
 
-    final tile = find.text('Team Finder · Future');
-    await tester.ensureVisible(tile);
-    await tester.tap(tile);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsOneWidget);
+    expect(find.text('Change photo'), findsOneWidget);
+    expect(find.text('JPG or PNG, maximum 2 MB'), findsOneWidget);
+    expect(find.text('Mahananta'), findsOneWidget);
+    expect(find.text('mahasiswa@telkomuniversity.ac.id'), findsOneWidget);
+    expect(find.text('Telkom University'), findsOneWidget);
+    expect(find.text('Software Engineering'), findsOneWidget);
     expect(
       find.text(
-        'We’re working on a way to help you find teammates with complementary skills.',
+        'Product design enthusiast and active competition participant.',
       ),
       findsOneWidget,
     );
+    expect(find.text('61/120'), findsOneWidget);
+  });
+
+  testWidgets('tapping Achievements navigates to AchievementsScreen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildSubject());
+
+    final achievementsTile = find.text('Achievements');
+    await tester.ensureVisible(achievementsTile);
+    await tester.tap(achievementsTile);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AchievementsScreen), findsOneWidget);
+    expect(find.text('3 achievements'), findsOneWidget);
+    expect(find.text('Across 3 competition experiences'), findsOneWidget);
+    expect(find.text('1st Runner Up'), findsOneWidget);
+    expect(find.text('Best Research Award'), findsOneWidget);
+    expect(find.text('Finalist'), findsOneWidget);
   });
 }

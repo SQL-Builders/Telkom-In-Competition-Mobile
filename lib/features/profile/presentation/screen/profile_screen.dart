@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import '../widgets/interests_skills_card.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_menu_card.dart';
+import 'achievements_screen.dart';
+import 'edit_profile_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -35,6 +37,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return value.trim();
     }
     return fallback;
+  }
+
+  void _openEditProfile() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/edit');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const EditProfileScreen()),
+      );
+    }
+  }
+
+  void _openAchievements() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/achievements');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AchievementsScreen()),
+      );
+    }
   }
 
   void _showComingSoonSnackBar(String featureName) {
@@ -148,7 +172,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: Icons.edit_outlined,
         title: 'Edit Profile',
         subtitle: 'Update your personal information',
-        onTap: () => _showComingSoonSnackBar('Edit Profile'),
+        onTap: _openEditProfile,
       ),
       ProfileMenuItemData(
         icon: Icons.auto_awesome_outlined,
@@ -166,7 +190,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: Icons.workspace_premium_outlined,
         title: 'Achievements',
         subtitle: 'Awards and competition results',
-        onTap: () => _showComingSoonSnackBar('Achievements'),
+        onTap: _openAchievements,
       ),
       ProfileMenuItemData(
         icon: Icons.settings_outlined,
@@ -194,7 +218,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 email: email,
                 university: university,
                 major: major,
-                onAvatarTap: () => _showComingSoonSnackBar('Edit Profile'),
+                onAvatarTap: _openEditProfile,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
