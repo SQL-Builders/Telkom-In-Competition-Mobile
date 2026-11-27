@@ -14,6 +14,8 @@ import 'package:app/features/my_competitions/presentation/screen/update_status_s
 import 'package:app/features/notifications/presentation/screen/notification_settings_screen.dart';
 import 'package:app/features/notifications/presentation/screen/notifications_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
+import 'package:app/features/profile/presentation/screen/achievements_screen.dart';
+import 'package:app/features/profile/presentation/screen/edit_profile_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:app/features/splash/presentation/screen/splash_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -120,6 +122,16 @@ final appRouter = GoRouter(
       builder: (context, state) => DeadlineReminderScreen(
         competitionId: state.pathParameters['competitionId']!,
       ),
+    ),
+    GoRoute(
+      path: '/profile/edit',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: '/profile/achievements',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const AchievementsScreen(),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
