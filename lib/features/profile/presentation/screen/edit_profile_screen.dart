@@ -1,10 +1,9 @@
-import 'package:app/app/theme/app_theme.dart';
-import 'package:app/core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../providers/profile_provider.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -24,45 +23,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   bool _isSaving = false;
 
-  static const _defaultName = 'Mahananta';
-  static const _defaultEmail = 'mahasiswa@telkomuniversity.ac.id';
-  static const _defaultUniversity = 'Telkom University';
-  static const _defaultMajor = 'Software Engineering';
-  static const _defaultBio =
-      'Product design enthusiast and active competition participant.';
-
   @override
   void initState() {
     super.initState();
-    final user = SupabaseConfig.isInitialized
-        ? SupabaseConfig.client.auth.currentUser
-        : null;
-    final metadata = user?.userMetadata;
+    final profile = ref.read(profileProvider);
 
-    final initialName = (metadata?['full_name'] as String?)?.trim();
-    final initialEmail = user?.email?.trim();
-    final initialUniversity = (metadata?['university'] as String?)?.trim();
-    final initialMajor = (metadata?['major'] as String?)?.trim();
-    final initialBio = (metadata?['bio'] as String?)?.trim();
+    _nameController = TextEditingController(text: profile.name);
+    _emailController = TextEditingController(text: profile.email);
+    _universityController = TextEditingController(text: profile.university);
+    _majorController = TextEditingController(text: profile.major);
+    _bioController = TextEditingController(text: profile.bio);
 
-    _nameController = TextEditingController(
-      text: initialName?.isNotEmpty == true ? initialName! : _defaultName,
-    );
-    _emailController = TextEditingController(
-      text: initialEmail?.isNotEmpty == true ? initialEmail! : _defaultEmail,
-    );
-    _universityController = TextEditingController(
-      text: initialUniversity?.isNotEmpty == true
-          ? initialUniversity!
-          : _defaultUniversity,
-    );
-    _majorController = TextEditingController(
-      text: initialMajor?.isNotEmpty == true ? initialMajor! : _defaultMajor,
-    );
-    _bioController = TextEditingController(
-      text: initialBio?.isNotEmpty == true ? initialBio! : _defaultBio,
-    );
-
+    _nameController.addListener(() => setState(() {}));
     _bioController.addListener(() => setState(() {}));
   }
 
@@ -76,33 +48,38 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.dispose();
   }
 
+  void _navigateBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.pop();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _saveChanges() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
     try {
-      if (SupabaseConfig.hasActiveSession) {
-        await SupabaseConfig.client.auth.updateUser(
-          UserAttributes(
-            data: {
-              'full_name': _nameController.text.trim(),
-              'university': _universityController.text.trim(),
-              'major': _majorController.text.trim(),
-              'bio': _bioController.text.trim(),
-            },
-          ),
-        );
-      }
+      await ref.read(profileProvider.notifier).updateProfile(
+        name: _nameController.text,
+        university: _universityController.text,
+        major: _majorController.text,
+        bio: _bioController.text,
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile updated successfully!')),
       );
-      context.pop();
-    } catch (e) {
+      _navigateBack();
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to update profile. Please try again.')),
+        const SnackBar(
+          content: Text('Failed to update profile. Please try again.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -134,7 +111,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             padding: const EdgeInsets.only(left: 16),
             child: Center(
               child: InkWell(
-                onTap: () => context.pop(),
+                onTap: _navigateBack,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   width: 40,
@@ -456,7 +433,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: () => context.pop(),
+              onPressed: _navigateBack,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 48),
                 shape: RoundedRectangleBorder(

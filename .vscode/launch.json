@@ -2,12 +2,21 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Telkom In Competition (Web Server - Recommended)",
+            "name": "Telkom In Competition (Debug)",
             "request": "launch",
             "type": "dart",
             "program": "lib/main.dart",
             "toolArgs": [
-                "-d", "web-server",
+                "--dart-define-from-file=.env"
+            ]
+        },
+        {
+            "name": "Telkom In Competition (Web Server)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart",
+            "deviceId": "web-server",
+            "toolArgs": [
                 "--web-port=8080",
                 "--web-hostname=127.0.0.1",
                 "--dart-define-from-file=.env"
@@ -18,8 +27,8 @@
             "request": "launch",
             "type": "dart",
             "program": "lib/main.dart",
+            "deviceId": "chrome",
             "toolArgs": [
-                "-d", "chrome",
                 "--web-port=8080",
                 "--web-hostname=127.0.0.1",
                 "--dart-define-from-file=.env"

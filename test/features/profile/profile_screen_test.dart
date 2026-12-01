@@ -1,6 +1,7 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/features/profile/presentation/screen/achievements_screen.dart';
 import 'package:app/features/profile/presentation/screen/edit_profile_screen.dart';
+import 'package:app/features/profile/presentation/screen/interests_skills_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,4 +123,45 @@ void main() {
     expect(find.text('Best Research Award'), findsOneWidget);
     expect(find.text('Finalist'), findsOneWidget);
   });
+
+  testWidgets(
+    'tapping Interests & Skills navigates, saves preferences, and syncs Profile',
+    (tester) async {
+      await tester.pumpWidget(buildSubject());
+
+      final tile = find.text('Interests & Skills');
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InterestsSkillsScreen), findsOneWidget);
+      expect(find.text('Competition interests'), findsOneWidget);
+      expect(find.text('Skills'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
+      expect(find.text('Save Preferences'), findsOneWidget);
+      expect(find.text('Preferences saved'), findsNothing);
+
+      // Select an additional skill ("Flutter") and save
+      await tester.tap(find.text('Flutter'));
+      await tester.pumpAndSettle();
+
+      final saveButton = find.text('Save Preferences');
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Preferences saved'), findsOneWidget);
+      expect(
+        find.text('Your recommendations will use these selections.'),
+        findsOneWidget,
+      );
+
+      // Navigate back via Skip and verify Profile reflects +3 more (6 total)
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.text('+3 more'), findsOneWidget);
+    },
+  );
 }

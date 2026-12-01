@@ -16,6 +16,7 @@ import 'package:app/features/notifications/presentation/screen/notifications_scr
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
 import 'package:app/features/profile/presentation/screen/achievements_screen.dart';
 import 'package:app/features/profile/presentation/screen/edit_profile_screen.dart';
+import 'package:app/features/profile/presentation/screen/interests_skills_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:app/features/splash/presentation/screen/splash_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -127,6 +128,11 @@ final appRouter = GoRouter(
       path: '/profile/edit',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: '/profile/interests-skills',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const InterestsSkillsScreen(),
     ),
     GoRoute(
       path: '/profile/achievements',

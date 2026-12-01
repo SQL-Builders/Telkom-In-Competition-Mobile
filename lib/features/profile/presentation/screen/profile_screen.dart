@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../providers/profile_provider.dart';
 import '../widgets/interests_skills_card.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_menu_card.dart';
 import 'achievements_screen.dart';
 import 'edit_profile_screen.dart';
+import 'interests_skills_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -19,26 +21,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  static const _defaultName = 'Mahananta';
-  static const _defaultEmail = 'mahasiswa@telkomuniversity.ac.id';
-  static const _defaultUniversity = 'Telkom University';
-  static const _defaultMajor = 'Software Engineering';
-  static const _defaultSkills = <String>[
-    'UI/UX Design',
-    'Data Science',
-    'Figma',
-    'Flutter',
-    'Product Design',
-  ];
-
-  String _readMetadata(Map<String, dynamic>? metadata, String key, String fallback) {
-    final value = metadata?[key];
-    if (value is String && value.trim().isNotEmpty) {
-      return value.trim();
-    }
-    return fallback;
-  }
-
   void _openEditProfile() {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
@@ -46,6 +28,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } else {
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const EditProfileScreen()),
+      );
+    }
+  }
+
+  void _openInterestsSkills() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/interests-skills');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const InterestsSkillsScreen(),
+        ),
       );
     }
   }
@@ -151,21 +146,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = SupabaseConfig.isInitialized
-        ? SupabaseConfig.client.auth.currentUser
-        : null;
-    final metadata = user?.userMetadata;
-
-    final name = _readMetadata(metadata, 'full_name', _defaultName);
-    final email = (user?.email?.trim().isNotEmpty ?? false)
-        ? user!.email!.trim()
-        : _defaultEmail;
-    final university = _readMetadata(
-      metadata,
-      'university',
-      _defaultUniversity,
-    );
-    final major = _readMetadata(metadata, 'major', _defaultMajor);
+    final profile = ref.watch(profileProvider);
 
     final menuItems = <ProfileMenuItemData>[
       ProfileMenuItemData(
@@ -178,7 +159,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: Icons.auto_awesome_outlined,
         title: 'Interests & Skills',
         subtitle: 'Personalize your recommendations',
-        onTap: () => _showComingSoonSnackBar('Interests & Skills'),
+        onTap: _openInterestsSkills,
       ),
       ProfileMenuItemData(
         icon: Icons.history_rounded,
@@ -214,17 +195,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           child: Column(
             children: [
               ProfileHeader(
-                name: name,
-                email: email,
-                university: university,
-                major: major,
+                name: profile.name,
+                email: profile.email,
+                university: profile.university,
+                major: profile.major,
                 onAvatarTap: _openEditProfile,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
                 child: Column(
                   children: [
-                    const InterestsSkillsCard(skills: _defaultSkills),
+                    InterestsSkillsCard(
+                      skills: profile.combinedInterestsAndSkills,
+                    ),
                     const SizedBox(height: 16),
                     ProfileMenuCard(items: menuItems),
                   ],
