@@ -1,17 +1,222 @@
+import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/config/supabase_config.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../providers/profile_provider.dart';
+import '../widgets/interests_skills_card.dart';
+import '../widgets/profile_header.dart';
+import '../widgets/profile_menu_card.dart';
+import 'achievements_screen.dart';
+import 'edit_profile_screen.dart';
+import 'interests_skills_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  void _openEditProfile() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/edit');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const EditProfileScreen()),
+      );
+    }
+  }
+
+  void _openInterestsSkills() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/interests-skills');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const InterestsSkillsScreen(),
+        ),
+      );
+    }
+  }
+
+  void _openAchievements() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/achievements');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AchievementsScreen()),
+      );
+    }
+  }
+
+  void _showComingSoonSnackBar(String featureName) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$featureName is coming soon.')),
+    );
+  }
+
+  void _showTeamFinderDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.groups_rounded, color: AppColors.primary),
+        title: const Text('Coming soon'),
+        content: const Text(
+          'We’re working on a way to help you find teammates with complementary skills.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openSettingsSheet() {
+    final hasSession = SupabaseConfig.hasActiveSession;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.notifications_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Notification Settings',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('Manage deadline and reminder alerts'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  final router = GoRouter.maybeOf(context);
+                  if (router != null) {
+                    context.push('/notification-settings');
+                  } else {
+                    _showComingSoonSnackBar('Notification Settings');
+                  }
+                },
+              ),
+              if (hasSession) ...[
+                const Divider(),
+                ListTile(
+                  leading: const Icon(
+                    Icons.logout_rounded,
+                    color: AppColors.error,
+                  ),
+                  title: const Text(
+                    'Sign Out',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.error,
+                    ),
+                  ),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await SupabaseConfig.client.auth.signOut();
+                    if (!mounted) return;
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      context.go('/login');
+                    }
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(body: Center(child: Text("Profile Screen")));
+    final profile = ref.watch(profileProvider);
+
+    final menuItems = <ProfileMenuItemData>[
+      ProfileMenuItemData(
+        icon: Icons.edit_outlined,
+        title: 'Edit Profile',
+        subtitle: 'Update your personal information',
+        onTap: _openEditProfile,
+      ),
+      ProfileMenuItemData(
+        icon: Icons.auto_awesome_outlined,
+        title: 'Interests & Skills',
+        subtitle: 'Personalize your recommendations',
+        onTap: _openInterestsSkills,
+      ),
+      ProfileMenuItemData(
+        icon: Icons.history_rounded,
+        title: 'Competition History',
+        subtitle: 'Review your participation journey',
+        onTap: () => _showComingSoonSnackBar('Competition History'),
+      ),
+      ProfileMenuItemData(
+        icon: Icons.workspace_premium_outlined,
+        title: 'Achievements',
+        subtitle: 'Awards and competition results',
+        onTap: _openAchievements,
+      ),
+      ProfileMenuItemData(
+        icon: Icons.settings_outlined,
+        title: 'Settings',
+        subtitle: 'Account and app preferences',
+        onTap: _openSettingsSheet,
+      ),
+      ProfileMenuItemData(
+        icon: Icons.person_outline_rounded,
+        title: 'Team Finder · Future',
+        subtitle: 'Find teammates with complementary skills',
+        onTap: _showTeamFinderDialog,
+      ),
+    ];
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              ProfileHeader(
+                name: profile.name,
+                email: profile.email,
+                university: profile.university,
+                major: profile.major,
+                onAvatarTap: _openEditProfile,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                child: Column(
+                  children: [
+                    InterestsSkillsCard(
+                      skills: profile.combinedInterestsAndSkills,
+                    ),
+                    const SizedBox(height: 16),
+                    ProfileMenuCard(items: menuItems),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
