@@ -1,4 +1,8 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/features/my_competitions/data/mock_my_competitions_repository.dart';
+import 'package:app/features/my_competitions/domain/competition_participation.dart';
+import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:app/features/profile/presentation/screen/achievements_screen.dart';
 import 'package:app/features/profile/presentation/screen/edit_profile_screen.dart';
 import 'package:app/features/profile/presentation/screen/interests_skills_screen.dart';
@@ -162,6 +166,44 @@ void main() {
 
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.text('+3 more'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'tapping Competition History selects Completed tab and opens My Competitions',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          myCompetitionsRepositoryProvider.overrideWithValue(
+            MockMyCompetitionsRepository(
+              latency: Duration.zero,
+              mutationLatency: Duration.zero,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const ProfileScreen(),
+          ),
+        ),
+      );
+
+      final tile = find.text('Competition History');
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(selectedStatusTabProvider),
+        ParticipationStatus.completed,
+      );
+      expect(find.byType(MyCompetitionsScreen), findsOneWidget);
     },
   );
 }

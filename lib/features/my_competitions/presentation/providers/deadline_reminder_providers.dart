@@ -1,21 +1,19 @@
 /// Riverpod providers for the Deadline Reminder feature of My Competitions.
 library;
 
+import 'package:app/core/config/supabase_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/deadline_reminder_repository.dart';
-import '../../data/mock_deadline_reminder_repository.dart';
+import '../../data/supabase_deadline_reminder_repository.dart';
 import '../../domain/deadline_reminder.dart';
 
 /// Provides the [DeadlineReminderRepository] used by the feature.
 ///
-/// Deliberately NOT autoDispose: the in-memory mock is stateful (saved
-/// reminders) and must survive refreshes.
-///
-/// TODO(api): replace with a Supabase-backed repository implementation when
-/// the backend is ready.
+/// Backed by Supabase `public.deadline_reminders` with a persistent local cache
+/// fallback so saved reminder preferences survive app restarts.
 final deadlineReminderRepositoryProvider = Provider<DeadlineReminderRepository>(
-  (ref) => MockDeadlineReminderRepository(),
+  (ref) => SupabaseDeadlineReminderRepository(),
 );
 
 /// Loads and saves the deadline reminder of one competition.
@@ -34,8 +32,20 @@ final deadlineReminderControllerProvider =
 class DeadlineReminderController
     extends FamilyAsyncNotifier<DeadlineReminder?, String> {
   @override
-  Future<DeadlineReminder?> build(String competitionId) =>
-      ref.read(deadlineReminderRepositoryProvider).fetchReminder(competitionId);
+  Future<DeadlineReminder?> build(String competitionId) {
+    void onAuthChange() {
+      ref.invalidateSelf();
+    }
+
+    SupabaseConfig.authStateListenable.addListener(onAuthChange);
+    ref.onDispose(() {
+      SupabaseConfig.authStateListenable.removeListener(onAuthChange);
+    });
+
+    return ref
+        .watch(deadlineReminderRepositoryProvider)
+        .fetchReminder(competitionId);
+  }
 
   /// Saves the reminder preference of this controller's competition and
   /// publishes the saved record to the UI.

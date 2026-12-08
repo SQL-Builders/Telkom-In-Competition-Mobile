@@ -33,6 +33,42 @@ class DeadlineReminder {
   /// Wall-clock time the setting was last saved.
   final DateTime savedAt;
 
+  /// Parses a reminder record returned by Supabase `public.deadline_reminders`
+  /// or local persistent storage.
+  factory DeadlineReminder.fromMap(Map<String, dynamic> map) {
+    final savedAtRaw = map['saved_at'] as String?;
+    final parsedSavedAt = savedAtRaw != null
+        ? DateTime.tryParse(savedAtRaw)?.toLocal()
+        : null;
+    final rawDays = (map['days_before'] as num?)?.toInt();
+
+    return DeadlineReminder(
+      competitionId: (map['competition_id'] as String?) ?? '',
+      enabled: (map['enabled'] as bool?) ?? false,
+      daysBefore: rawDays ?? defaultDaysBefore,
+      savedAt: parsedSavedAt ?? DateTime.now(),
+    );
+  }
+
+  /// Serializes this reminder to a map matching the storage column names.
+  Map<String, dynamic> toMap() {
+    return <String, dynamic>{
+      'competition_id': competitionId,
+      'enabled': enabled,
+      'days_before': daysBefore,
+      'saved_at': savedAt.toUtc().toIso8601String(),
+    };
+  }
+
+  /// Serializes this reminder for an upsert into Supabase
+  /// `public.deadline_reminders` scoped to [userId].
+  Map<String, dynamic> toUpsertMap(String userId) {
+    return <String, dynamic>{
+      'user_id': userId,
+      ...toMap(),
+    };
+  }
+
   /// Returns a copy with the fields that are mutable on the reminder screen
   /// replaced.
   ///
@@ -49,4 +85,17 @@ class DeadlineReminder {
       savedAt: savedAt ?? this.savedAt,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DeadlineReminder &&
+        other.competitionId == competitionId &&
+        other.enabled == enabled &&
+        other.daysBefore == daysBefore &&
+        other.savedAt == savedAt;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(competitionId, enabled, daysBefore, savedAt);
 }

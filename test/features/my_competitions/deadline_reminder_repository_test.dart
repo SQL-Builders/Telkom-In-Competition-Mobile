@@ -8,8 +8,10 @@
 /// is involved.
 library;
 
+import 'package:app/core/config/supabase_config.dart';
 import 'package:app/features/my_competitions/data/deadline_reminder_repository.dart';
 import 'package:app/features/my_competitions/data/mock_deadline_reminder_repository.dart';
+import 'package:app/features/my_competitions/data/supabase_deadline_reminder_repository.dart';
 import 'package:app/features/my_competitions/domain/deadline_reminder.dart';
 import 'package:app/features/my_competitions/presentation/providers/deadline_reminder_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +52,30 @@ void main() {
       );
       expect(base.enabled, isTrue, reason: 'the source record is immutable');
       expect(base.daysBefore, 7);
+    });
+
+    test('fromMap, toMap, and toUpsertMap round-trip accurately', () {
+      final savedAt = DateTime.utc(2026, 11, 15, 2, 30);
+      final reminder = DeadlineReminder(
+        competitionId: 'competition-1',
+        enabled: true,
+        daysBefore: 7,
+        savedAt: savedAt,
+      );
+
+      final upsertMap = reminder.toUpsertMap('user-123');
+      expect(upsertMap['user_id'], 'user-123');
+      expect(upsertMap['competition_id'], 'competition-1');
+      expect(upsertMap['enabled'], isTrue);
+      expect(upsertMap['days_before'], 7);
+      expect(upsertMap['saved_at'], savedAt.toIso8601String());
+
+      final decoded = DeadlineReminder.fromMap(upsertMap);
+      expect(decoded.competitionId, 'competition-1');
+      expect(decoded.enabled, isTrue);
+      expect(decoded.daysBefore, 7);
+      expect(decoded.savedAt.toUtc(), savedAt);
+      expect(decoded, equals(reminder.copyWith(savedAt: savedAt.toLocal())));
     });
   });
 
@@ -283,7 +309,110 @@ void main() {
       expect(repository.debugEntryCount, 0);
       expect(container.read(provider).requireValue, isNull);
     });
+
+    test('re-fetches reminder when auth state changes', () async {
+      final repository = _CountingDeadlineReminderRepository();
+      final container = _createContainer(repository);
+      final provider = deadlineReminderControllerProvider('competition-1');
+
+      await container.read(provider.future);
+      expect(repository.fetchCount, 1);
+
+      SupabaseConfig.authStateListenable.value++;
+      await container.read(provider.future);
+      expect(repository.fetchCount, 2);
+    });
   });
+
+  group('SupabaseDeadlineReminderRepository', () {
+    test('provider defaults to SupabaseDeadlineReminderRepository', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(
+        container.read(deadlineReminderRepositoryProvider),
+        isA<SupabaseDeadlineReminderRepository>(),
+      );
+    });
+
+    test(
+      'returns null/empty when Supabase is not initialized and requires sign-in on save',
+      () async {
+        final repository = SupabaseDeadlineReminderRepository(
+          localStore: _InMemoryLocalStore(),
+        );
+
+        expect(await repository.fetchReminder('competition-1'), isNull);
+        expect(await repository.fetchAllReminders(), isEmpty);
+
+        await expectLater(
+          repository.saveReminder(
+            DeadlineReminder(
+              competitionId: 'competition-1',
+              enabled: true,
+              daysBefore: 3,
+              savedAt: DateTime(2026, 11, 15, 9),
+            ),
+          ),
+          throwsStateError,
+        );
+      },
+    );
+
+    test('rejects invalid daysBefore before touching backend', () async {
+      final repository = SupabaseDeadlineReminderRepository(
+        localStore: _InMemoryLocalStore(),
+      );
+
+      await expectLater(
+        repository.saveReminder(
+          DeadlineReminder(
+            competitionId: 'competition-1',
+            enabled: true,
+            daysBefore: 5,
+            savedAt: DateTime(2026, 11, 15, 9),
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+}
+
+class _CountingDeadlineReminderRepository implements DeadlineReminderRepository {
+  int fetchCount = 0;
+
+  @override
+  Future<DeadlineReminder?> fetchReminder(String competitionId) async {
+    fetchCount++;
+    return null;
+  }
+
+  @override
+  Future<DeadlineReminder> saveReminder(DeadlineReminder reminder) async {
+    return reminder;
+  }
+}
+
+class _InMemoryLocalStore implements DeadlineReminderLocalStore {
+  final Map<String, DeadlineReminder> _store = <String, DeadlineReminder>{};
+
+  String _key(String userId, String competitionId) => '$userId::$competitionId';
+
+  @override
+  Future<void> delete(String userId, String competitionId) async {
+    _store.remove(_key(userId, competitionId));
+  }
+
+  @override
+  Future<DeadlineReminder?> read(String userId, String competitionId) async {
+    return _store[_key(userId, competitionId)];
+  }
+
+  @override
+  Future<void> write(String userId, DeadlineReminder reminder) async {
+    _store[_key(userId, reminder.competitionId)] = reminder;
+  }
 }
 
 // ---------------------------------------------------------------------------

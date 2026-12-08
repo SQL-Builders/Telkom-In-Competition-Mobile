@@ -1,5 +1,8 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/core/config/supabase_config.dart';
+import 'package:app/features/my_competitions/domain/competition_participation.dart';
+import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/my_competitions/presentation/screen/my_competitions_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +55,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } else {
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const AchievementsScreen()),
+      );
+    }
+  }
+
+  void _openCompetitionHistory() {
+    ref.read(selectedStatusTabProvider.notifier).state =
+        ParticipationStatus.completed;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.go('/my-competitions');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MyCompetitionsScreen()),
       );
     }
   }
@@ -165,7 +181,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: Icons.history_rounded,
         title: 'Competition History',
         subtitle: 'Review your participation journey',
-        onTap: () => _showComingSoonSnackBar('Competition History'),
+        onTap: _openCompetitionHistory,
       ),
       ProfileMenuItemData(
         icon: Icons.workspace_premium_outlined,

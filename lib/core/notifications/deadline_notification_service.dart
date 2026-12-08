@@ -88,6 +88,13 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  void Function(String competitionId)? _onNotificationTap;
+
+  /// Registers a callback invoked when the user taps a delivered deadline
+  /// reminder notification carrying a competition id payload.
+  void setOnNotificationTap(void Function(String competitionId)? handler) {
+    _onNotificationTap = handler;
+  }
 
   AndroidFlutterLocalNotificationsPlugin? get _androidPlugin => _plugin
       .resolvePlatformSpecificImplementation<
@@ -107,9 +114,35 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
     }
     tz.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation(_timeZoneName));
-    await _plugin.initialize(settings: _initializationSettings);
+    await _plugin.initialize(
+      settings: _initializationSettings,
+      onDidReceiveNotificationResponse: _handleNotificationResponse,
+    );
     await _androidPlugin?.createNotificationChannel(_channel);
     _initialized = true;
+  }
+
+  void _handleNotificationResponse(NotificationResponse response) {
+    final payload = response.payload?.trim();
+    if (payload == null || payload.isEmpty) {
+      return;
+    }
+    _onNotificationTap?.call(payload);
+  }
+
+  /// Returns the competition id payload if the app was launched by tapping a
+  /// deadline reminder notification, or `null` otherwise.
+  Future<String?> getInitialNotificationCompetitionId() async {
+    await _ensureInitialized();
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details?.didNotificationLaunchApp != true) {
+      return null;
+    }
+    final payload = details?.notificationResponse?.payload?.trim();
+    if (payload == null || payload.isEmpty) {
+      return null;
+    }
+    return payload;
   }
 
   @override
