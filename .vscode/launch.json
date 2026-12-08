@@ -5,6 +5,7 @@
             "name": "Telkom In Competition (Debug)",
             "request": "launch",
             "type": "dart",
+            "cwd": "frontend",
             "program": "lib/main.dart",
             "toolArgs": [
                 "--dart-define-from-file=.env"
@@ -14,6 +15,7 @@
             "name": "Telkom In Competition (Web Server)",
             "request": "launch",
             "type": "dart",
+            "cwd": "frontend",
             "program": "lib/main.dart",
             "deviceId": "web-server",
             "toolArgs": [
@@ -26,6 +28,7 @@
             "name": "Telkom In Competition (Chrome Debug)",
             "request": "launch",
             "type": "dart",
+            "cwd": "frontend",
             "program": "lib/main.dart",
             "deviceId": "chrome",
             "toolArgs": [
@@ -38,6 +41,7 @@
             "name": "Telkom In Competition (Release)",
             "request": "launch",
             "type": "dart",
+            "cwd": "frontend",
             "program": "lib/main.dart",
             "flutterMode": "release",
             "toolArgs": [

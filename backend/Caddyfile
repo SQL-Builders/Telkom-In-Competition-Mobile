@@ -1,0 +1,34 @@
+{$CADDY_SITE_ADDRESS::8080} {
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	@cors_preflight method OPTIONS
+	handle @cors_preflight {
+		header Access-Control-Allow-Origin "{$CORS_ALLOWED_ORIGIN}"
+		header Access-Control-Allow-Methods "GET, POST, PATCH, PUT, DELETE, OPTIONS"
+		header Access-Control-Allow-Headers "Authorization, Content-Type, Prefer"
+		header Access-Control-Max-Age "3600"
+		respond "" 204
+	}
+
+	header Access-Control-Allow-Origin "{$CORS_ALLOWED_ORIGIN}"
+	header Access-Control-Expose-Headers "Content-Range"
+
+	handle /auth/* {
+		reverse_proxy rust-auth:4000
+	}
+
+	handle_path /rest/* {
+		reverse_proxy postgrest:3000
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}

@@ -4,6 +4,7 @@
 *.pyc
 *.swp
 .DS_Store
+Thumbs.db
 .atom/
 .build/
 .buildlog/
@@ -18,41 +19,41 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
+**/.dart_tool/
+**/.flutter-plugins-dependencies
 .pub-cache/
 .pub/
 /build/
+/frontend/build/
 /coverage/
+/frontend/coverage/
 
-# DevTools related
+# DevTools & Symbolication & Obfuscation
 devtools_options.yaml
-
-# Symbolication related
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+# Android Studio build artifacts
+/frontend/android/app/debug
+/frontend/android/app/profile
+/frontend/android/app/release
+*.jks
+*.keystore
+key.properties
 
-# Widget Preview related
+# Widget Preview
 .widget_preview/
 
+# Rust backend build artifacts
+backend/auth-service/target/
 
-# Environment variables
+# Environment variables (root, frontend, and backend)
 .env
 .env.*
-# Kecualikan template agar bisa di-commit (clone baru: cp .env.example .env)
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
