@@ -31,6 +31,7 @@
 library;
 
 import 'package:app/core/notifications/deadline_notification_service.dart';
+import 'package:app/features/bookmarks/presentation/screen/bookmarks_screen.dart';
 import 'package:app/features/my_competitions/data/mock_deadline_reminder_repository.dart';
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
@@ -254,6 +255,12 @@ GoRouter _testRouter({String initialLocation = '/my-competitions'}) {
     navigatorKey: rootKey,
     initialLocation: initialLocation,
     routes: <RouteBase>[
+      GoRoute(
+        path: '/bookmarks',
+        parentNavigatorKey: rootKey,
+        builder: (BuildContext context, GoRouterState state) =>
+            const BookmarksScreen(),
+      ),
       GoRoute(
         path: '/my-competitions',
         builder: (BuildContext context, GoRouterState state) =>
@@ -1668,23 +1675,30 @@ void main() {
     await _dismissSnackBar(tester);
   });
 
-  testWidgets('saved competitions card tap shows the not-available snackbar', (
+  testWidgets('saved competitions button navigates to BookmarksScreen and back', (
     WidgetTester tester,
   ) async {
     await _pumpDetail(
       tester,
-      repository: FakeMyCompetitionsRepository(items: [_participation()]),
+      repository: FakeMyCompetitionsRepository(
+        items: [_participation(isBookmarked: true)],
+      ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('View Saved Competitions'), findsOneWidget);
 
     await _tapAfterScrolling(tester, find.byType(SavedCompetitionsButton));
-    expect(
-      _snackBarText('Saved Competitions is not available yet.'),
-      findsOneWidget,
-    );
-    await _dismissSnackBar(tester);
+
+    expect(find.byType(BookmarksScreen), findsOneWidget);
+    expect(find.text('Saved Competitions'), findsOneWidget);
+    expect(find.byType(CompetitionDetailScreen), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+    expect(find.byType(BookmarksScreen), findsNothing);
   });
 
   testWidgets('organizer card shows the name and the fallback description', (

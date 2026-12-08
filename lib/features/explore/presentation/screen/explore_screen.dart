@@ -484,7 +484,7 @@ class _TeammateBanner extends StatelessWidget {
 }
 
 class CompetitionResults extends ConsumerWidget {
-  const CompetitionResults({ required this.onClearFilters});
+  const CompetitionResults({super.key, required this.onClearFilters});
 
   final VoidCallback onClearFilters;
 

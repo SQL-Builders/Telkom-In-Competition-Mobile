@@ -229,13 +229,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         const _SectionDivider(),
                         const SizedBox(height: 16),
                         SavedCompetitionsButton(
-                          onTap: () => messenger.showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Saved Competitions is not available yet.',
-                              ),
-                            ),
-                          ),
+                          onTap: () => context.push('/bookmarks'),
                         ),
                         const SizedBox(height: 16),
                         OrganizerCard(
