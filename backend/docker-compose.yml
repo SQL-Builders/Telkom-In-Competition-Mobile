@@ -1,3 +1,5 @@
+name: telkom-in-competition
+
 services:
   postgres:
     image: postgres:16.8-alpine
