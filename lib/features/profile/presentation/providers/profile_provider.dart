@@ -1,6 +1,19 @@
-import 'package:app/core/config/supabase_config.dart';
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:app/core/config/api_config.dart';
+import 'package:app/core/services/auth_session_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Increments whenever the active auth session changes (login, logout, expiry)
+/// so user-scoped providers automatically rebuild and never leak stale state.
+final authRevisionProvider = Provider<int>((ref) {
+  final listenable = AuthSessionService.instance.authStateListenable;
+  void onChanged() => ref.invalidateSelf();
+  listenable.addListener(onChanged);
+  ref.onDispose(() => listenable.removeListener(onChanged));
+  return listenable.value;
+});
 
 class UserProfileData {
   const UserProfileData({
@@ -37,7 +50,6 @@ class UserProfileData {
   final List<String> interests;
   final List<String> skills;
 
-  /// Combined tags displayed on the Profile screen's "Interests & skills" card.
   List<String> get combinedInterestsAndSkills => [
     ...interests,
     ...skills,
@@ -67,46 +79,65 @@ class UserProfileData {
 class ProfileController extends Notifier<UserProfileData> {
   @override
   UserProfileData build() {
-    return _loadFromSupabase();
+    ref.watch(authRevisionProvider);
+    final initial = _fromSession();
+    if (AuthSessionService.instance.hasActiveSession) {
+      unawaited(refreshFromBackend());
+    }
+    return initial;
   }
 
-  UserProfileData _loadFromSupabase() {
-    final user = SupabaseConfig.isInitialized
-        ? SupabaseConfig.client.auth.currentUser
-        : null;
-    final metadata = user?.userMetadata;
-
+  UserProfileData _fromSession() {
+    final session = AuthSessionService.instance.currentSession;
     return UserProfileData(
-      name: _readString(metadata, 'full_name', UserProfileData.defaultName),
-      email: (user?.email?.trim().isNotEmpty ?? false)
-          ? user!.email!.trim()
+      name: (session?.fullName.trim().isNotEmpty ?? false)
+          ? session!.fullName.trim()
+          : UserProfileData.defaultName,
+      email: (session?.email.trim().isNotEmpty ?? false)
+          ? session!.email.trim()
           : UserProfileData.defaultEmail,
-      university: _readString(
-        metadata,
-        'university',
-        UserProfileData.defaultUniversity,
-      ),
-      major: _readString(metadata, 'major', UserProfileData.defaultMajor),
-      bio: _readString(metadata, 'bio', UserProfileData.defaultBio),
-      interests: _readStringList(
-        metadata,
-        'interests',
-        UserProfileData.defaultInterests,
-      ),
-      skills: _readStringList(
-        metadata,
-        'skills',
-        UserProfileData.defaultSkills,
-      ),
+      university: UserProfileData.defaultUniversity,
+      major: UserProfileData.defaultMajor,
+      bio: UserProfileData.defaultBio,
+      interests: UserProfileData.defaultInterests,
+      skills: UserProfileData.defaultSkills,
     );
   }
 
+  Future<void> refreshFromBackend() async {
+    if (!AuthSessionService.instance.hasActiveSession) return;
+    try {
+      final response = await AuthSessionService.instance.authorizedRequest(
+        method: 'GET',
+        uri: ApiConfig.restUri('/profiles', {'select': '*', 'limit': '1'}),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) return;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List || decoded.isEmpty) return;
+      final row = decoded.first;
+      if (row is! Map<String, dynamic>) return;
+
+      state = UserProfileData(
+        name: _readString(row, 'full_name', state.name),
+        email: _readString(row, 'email', state.email),
+        university: _readString(row, 'university', state.university),
+        major: _readString(row, 'major', state.major),
+        bio: _readString(row, 'bio', ''),
+        interests: _readStringList(row, 'interests', state.interests),
+        skills: _readStringList(row, 'skills', state.skills),
+      );
+    } catch (_) {
+      // Keep session fallback state if backend is unreachable.
+    }
+  }
+
   static String _readString(
-    Map<String, dynamic>? metadata,
+    Map<String, dynamic> map,
     String key,
     String fallback,
   ) {
-    final value = metadata?[key];
+    final value = map[key];
     if (value is String && value.trim().isNotEmpty) {
       return value.trim();
     }
@@ -114,11 +145,11 @@ class ProfileController extends Notifier<UserProfileData> {
   }
 
   static List<String> _readStringList(
-    Map<String, dynamic>? metadata,
+    Map<String, dynamic> map,
     String key,
     List<String> fallback,
   ) {
-    final value = metadata?[key];
+    final value = map[key];
     if (value is List) {
       final parsed = value
           .whereType<String>()
@@ -132,10 +163,6 @@ class ProfileController extends Notifier<UserProfileData> {
     return fallback;
   }
 
-  void refresh() {
-    state = _loadFromSupabase();
-  }
-
   Future<void> updateProfile({
     required String name,
     required String university,
@@ -147,17 +174,24 @@ class ProfileController extends Notifier<UserProfileData> {
     final trimmedMajor = major.trim();
     final trimmedBio = bio.trim();
 
-    if (SupabaseConfig.hasActiveSession) {
-      await SupabaseConfig.client.auth.updateUser(
-        UserAttributes(
-          data: {
-            'full_name': trimmedName,
-            'university': trimmedUniversity,
-            'major': trimmedMajor,
-            'bio': trimmedBio,
-          },
-        ),
+    final userId = AuthSessionService.instance.currentUserId;
+    if (AuthSessionService.instance.hasActiveSession && userId != null) {
+      final response = await AuthSessionService.instance.authorizedRequest(
+        method: 'PATCH',
+        uri: ApiConfig.restUri('/profiles', {'user_id': 'eq.$userId'}),
+        body: {
+          'full_name': trimmedName,
+          'university': trimmedUniversity,
+          'major': trimmedMajor,
+          'bio': trimmedBio,
+        },
       );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Failed to update profile.',
+          statusCode: response.statusCode,
+        );
+      }
     }
 
     state = state.copyWith(
@@ -174,18 +208,25 @@ class ProfileController extends Notifier<UserProfileData> {
     required List<String> interests,
     required List<String> skills,
   }) async {
-    final cleanInterests = List<String>.unmodifiable(interests);
-    final cleanSkills = List<String>.unmodifiable(skills);
+    final cleanInterests = List<String>.unmodifiable(interests.take(20));
+    final cleanSkills = List<String>.unmodifiable(skills.take(30));
 
-    if (SupabaseConfig.hasActiveSession) {
-      await SupabaseConfig.client.auth.updateUser(
-        UserAttributes(
-          data: {
-            'interests': cleanInterests,
-            'skills': cleanSkills,
-          },
-        ),
+    final userId = AuthSessionService.instance.currentUserId;
+    if (AuthSessionService.instance.hasActiveSession && userId != null) {
+      final response = await AuthSessionService.instance.authorizedRequest(
+        method: 'PATCH',
+        uri: ApiConfig.restUri('/profiles', {'user_id': 'eq.$userId'}),
+        body: {
+          'interests': cleanInterests,
+          'skills': cleanSkills,
+        },
       );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Failed to update interests and skills.',
+          statusCode: response.statusCode,
+        );
+      }
     }
 
     state = state.copyWith(

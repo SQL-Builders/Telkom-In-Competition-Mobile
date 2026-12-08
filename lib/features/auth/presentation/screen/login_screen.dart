@@ -1,11 +1,9 @@
 import 'package:app/app/theme/app_theme.dart';
-import 'package:app/core/config/supabase_config.dart';
-import 'package:app/core/services/secure_auth_storage.dart';
+import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -30,24 +28,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     setState(() => _loading = true);
     try {
-      await SecureAuthStorage.instance.setRememberMe(_remember);
-      await SupabaseConfig.client.auth.signInWithPassword(
+      await AuthSessionService.instance.login(
         email: _email.text.trim(),
         password: _password.text,
+        rememberMe: _remember,
       );
-      if (_remember) {
-        SupabaseConfig.client.auth.startAutoRefresh();
-      } else {
-        SupabaseConfig.client.auth.stopAutoRefresh();
-      }
       if (mounted) context.go('/home');
-    } on AuthRetryableFetchException {
-      if (mounted) {
-        _message(
-          'Unable to connect to server. Please check your internet connection.',
-        );
-      }
-    } on AuthException catch (e) {
+    } on ApiException catch (e) {
       if (mounted) _message(e.message);
     } catch (_) {
       if (mounted) _message('Failed to sign in. Please try again.');
@@ -96,11 +83,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Email address is required'
-                      : (!v.contains('@')
-                            ? 'Enter a valid email address'
-                            : null),
+                  validator: (v) {
+                    final email = v?.trim() ?? '';
+                    if (email.isEmpty) return 'Email address is required';
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                      return 'Enter a valid email address';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 18),
                 AuthInput(

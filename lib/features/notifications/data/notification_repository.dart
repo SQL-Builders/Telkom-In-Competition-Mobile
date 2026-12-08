@@ -1,22 +1,23 @@
-import 'package:app/core/config/supabase_config.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:convert';
+
+import 'package:app/core/config/api_config.dart';
+import 'package:app/core/services/auth_session_service.dart';
 
 import '../domain/app_notification.dart';
 import '../domain/notification_preferences.dart';
 
-/// Supabase-backed repository for in-app notifications and user preferences.
+/// PostgREST-backed repository for in-app notifications and user preferences.
 class NotificationRepository {
-  NotificationRepository({SupabaseClient? client}) : _clientOverride = client;
+  NotificationRepository({AuthSessionService? authService})
+    : _authOverride = authService;
 
-  final SupabaseClient? _clientOverride;
+  final AuthSessionService? _authOverride;
 
-  SupabaseClient get _client => _clientOverride ?? SupabaseConfig.client;
+  AuthSessionService get _auth => _authOverride ?? AuthSessionService.instance;
 
   String? get _currentUserId {
-    if (_clientOverride == null && !SupabaseConfig.isInitialized) {
-      return null;
-    }
-    return _client.auth.currentUser?.id;
+    if (!_auth.isInitialized) return null;
+    return _auth.currentUserId;
   }
 
   String _requireUserId() {
@@ -31,71 +32,126 @@ class NotificationRepository {
     final userId = _currentUserId;
     if (userId == null) return const [];
 
-    final rows = await _client
-        .from('notifications')
-        .select()
-        .eq('user_id', userId)
-        .order('created_at', ascending: false);
+    final response = await _auth.authorizedRequest(
+      method: 'GET',
+      uri: ApiConfig.restUri('/notifications', {
+        'select': '*',
+        'order': 'created_at.desc',
+      }),
+    );
 
-    return rows.map(AppNotification.fromMap).toList(growable: false);
-  }
-
-  Stream<List<AppNotification>> watchNotifications() {
-    final userId = _currentUserId;
-    if (userId == null) {
-      return Stream.value(const []);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'Failed to load notifications.',
+        statusCode: response.statusCode,
+      );
     }
 
-    return _client
-        .from('notifications')
-        .stream(primaryKey: ['id'])
-        .eq('user_id', userId)
-        .order('created_at', ascending: false)
-        .map((rows) => rows.map(AppNotification.fromMap).toList(growable: false));
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(AppNotification.fromMap)
+        .toList(growable: false);
   }
 
+  /// PostgREST does not provide WebSocket streams; notifications refresh on
+  /// screen load and pull-to-refresh.
+  Stream<List<AppNotification>> watchNotifications() => const Stream.empty();
+
   Future<void> markAsRead(String notificationId) async {
-    final userId = _requireUserId();
-    await _client
-        .from('notifications')
-        .update({'is_read': true})
-        .eq('id', notificationId)
-        .eq('user_id', userId);
+    _requireUserId();
+    final response = await _auth.authorizedRequest(
+      method: 'PATCH',
+      uri: ApiConfig.restUri('/notifications', {'id': 'eq.$notificationId'}),
+      body: const {'is_read': true},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'Failed to update notification.',
+        statusCode: response.statusCode,
+      );
+    }
   }
 
   Future<void> markAllAsRead() async {
-    final userId = _requireUserId();
-    await _client
-        .from('notifications')
-        .update({'is_read': true})
-        .eq('user_id', userId)
-        .eq('is_read', false);
+    _requireUserId();
+    final response = await _auth.authorizedRequest(
+      method: 'PATCH',
+      uri: ApiConfig.restUri('/notifications', {'is_read': 'eq.false'}),
+      body: const {'is_read': true},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'Failed to mark notifications as read.',
+        statusCode: response.statusCode,
+      );
+    }
   }
 
   Future<NotificationPreferences> fetchPreferences() async {
     final userId = _currentUserId;
     if (userId == null) return NotificationPreferences.defaults;
 
-    final row = await _client
-        .from('notification_preferences')
-        .select()
-        .eq('user_id', userId)
-        .maybeSingle();
+    final response = await _auth.authorizedRequest(
+      method: 'GET',
+      uri: ApiConfig.restUri('/notification_preferences', {
+        'select': '*',
+        'limit': '1',
+      }),
+    );
 
-    if (row == null) return NotificationPreferences.defaults;
-    return NotificationPreferences.fromMap(row);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'Failed to load notification preferences.',
+        statusCode: response.statusCode,
+      );
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List || decoded.isEmpty) {
+      return NotificationPreferences.defaults;
+    }
+    final first = decoded.first;
+    if (first is! Map<String, dynamic>) {
+      return NotificationPreferences.defaults;
+    }
+    return NotificationPreferences.fromMap(first);
   }
 
   Future<NotificationPreferences> savePreferences(
     NotificationPreferences preferences,
   ) async {
     final userId = _requireUserId();
-    final row = await _client
-        .from('notification_preferences')
-        .upsert(preferences.toUpsertMap(userId), onConflict: 'user_id')
-        .select()
-        .single();
+    final response = await _auth.authorizedRequest(
+      method: 'POST',
+      uri: ApiConfig.restUri('/notification_preferences', {
+        'on_conflict': 'user_id',
+      }),
+      headers: const {'Prefer': 'resolution=merge-duplicates,return=representation'},
+      body: {
+        'user_id': userId,
+        'deadline_reminders': preferences.deadlineReminders,
+        'relevant_competitions': preferences.relevantCompetitions,
+        'competition_updates': preferences.competitionUpdates,
+      },
+    );
 
-    return NotificationPreferences.fromMap(row);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'Failed to save notification preferences.',
+        statusCode: response.statusCode,
+      );
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is List &&
+        decoded.isNotEmpty &&
+        decoded.first is Map<String, dynamic>) {
+      return NotificationPreferences.fromMap(
+        decoded.first as Map<String, dynamic>,
+      );
+    }
+    return preferences;
   }
 }

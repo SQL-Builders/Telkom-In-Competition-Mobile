@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:app/app/theme/app_theme.dart';
-import 'package:app/core/config/supabase_config.dart';
+import 'package:app/core/services/auth_session_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -77,7 +77,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     _timer = Timer(const Duration(milliseconds: 4500), () {
       if (!mounted) return;
-      context.go(SupabaseConfig.hasActiveSession ? '/home' : '/onboarding');
+      context.go(
+        AuthSessionService.instance.hasActiveSession ? '/home' : '/onboarding',
+      );
     });
   }
 

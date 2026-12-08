@@ -1,5 +1,8 @@
 import 'package:app/app/theme/app_theme.dart';
-import 'package:app/core/config/supabase_config.dart';
+import 'package:app/core/notifications/deadline_notification_service.dart';
+import 'package:app/core/services/auth_session_service.dart';
+import 'package:app/features/my_competitions/presentation/providers/deadline_reminder_providers.dart';
+import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,7 +85,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _openSettingsSheet() {
-    final hasSession = SupabaseConfig.hasActiveSession;
+    final hasSession = AuthSessionService.instance.hasActiveSession;
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -128,7 +131,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   onTap: () async {
                     Navigator.of(sheetContext).pop();
-                    await SupabaseConfig.client.auth.signOut();
+                    await AuthSessionService.instance.logout();
+                    await ref
+                        .read(deadlineNotificationServiceProvider)
+                        .cancelAllReminders();
+                    ref.invalidate(myCompetitionsControllerProvider);
+                    ref.invalidate(deadlineReminderRepositoryProvider);
                     if (!mounted) return;
                     final router = GoRouter.maybeOf(context);
                     if (router != null) {

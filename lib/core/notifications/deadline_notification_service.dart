@@ -35,6 +35,9 @@ abstract class DeadlineNotificationService {
 
   /// Cancels a previously scheduled reminder of [competitionId], if any.
   Future<void> cancelReminder(String competitionId);
+
+  /// Cancels all scheduled local deadline reminders (used on sign-out).
+  Future<void> cancelAllReminders();
 }
 
 /// [DeadlineNotificationService] backed by `flutter_local_notifications` and
@@ -212,6 +215,12 @@ class LocalDeadlineNotificationService implements DeadlineNotificationService {
   Future<void> cancelReminder(String competitionId) async {
     await _ensureInitialized();
     await _plugin.cancel(id: _stableNotificationId(competitionId));
+  }
+
+  @override
+  Future<void> cancelAllReminders() async {
+    await _ensureInitialized();
+    await _plugin.cancelAll();
   }
 
   /// Deterministic 32-bit FNV-1a hash derived from [value] so re-saving,

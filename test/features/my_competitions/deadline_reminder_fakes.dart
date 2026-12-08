@@ -79,4 +79,10 @@ class FakeDeadlineNotificationService implements DeadlineNotificationService {
     cancelCallCount++;
     cancelledIds.add(competitionId);
   }
+
+  @override
+  Future<void> cancelAllReminders() async {
+    cancelCallCount++;
+    cancelledIds.clear();
+  }
 }

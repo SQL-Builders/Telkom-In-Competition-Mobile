@@ -1,4 +1,4 @@
-import 'package:app/core/config/supabase_config.dart';
+import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/auth/presentation/screen/login_screen.dart';
 import 'package:app/features/auth/presentation/screen/register_screen.dart';
 import 'package:app/features/auth/presentation/screen/reset_password_screen.dart';
@@ -30,9 +30,9 @@ final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
-  refreshListenable: SupabaseConfig.authStateListenable,
+  refreshListenable: AuthSessionService.instance.authStateListenable,
   redirect: (context, state) {
-    if (!SupabaseConfig.isInitialized) return null;
+    if (!AuthSessionService.instance.isInitialized) return null;
 
     final location = state.matchedLocation;
     if (location == '/splash') return null;
@@ -42,7 +42,7 @@ final appRouter = GoRouter(
         location == '/register' ||
         location == '/reset-password';
 
-    final loggedIn = SupabaseConfig.hasActiveSession;
+    final loggedIn = AuthSessionService.instance.hasActiveSession;
 
     if (!loggedIn && !isPublicRoute) {
       return '/login';

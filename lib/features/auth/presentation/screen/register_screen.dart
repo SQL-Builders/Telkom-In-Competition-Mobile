@@ -1,11 +1,9 @@
 import 'package:app/app/theme/app_theme.dart';
-import 'package:app/core/config/supabase_config.dart';
-import 'package:app/core/services/secure_auth_storage.dart';
+import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -38,26 +36,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     setState(() => _loading = true);
     try {
-      await SecureAuthStorage.instance.setRememberMe(true);
-      final result = await SupabaseConfig.client.auth.signUp(
+      await AuthSessionService.instance.register(
         email: _email.text.trim(),
         password: _password.text,
-        data: {'full_name': _name.text.trim()},
+        fullName: _name.text.trim(),
       );
       if (!mounted) return;
-      if (result.session != null) {
-        context.go('/home');
-      } else {
-        _message('Account created. Check your email to verify.');
-        context.go('/login');
-      }
-    } on AuthRetryableFetchException {
-      if (mounted) {
-        _message(
-          'Unable to connect to server. Please check your internet connection.',
-        );
-      }
-    } on AuthException catch (e) {
+      context.go('/home');
+    } on ApiException catch (e) {
       if (mounted) _message(e.message);
     } catch (_) {
       if (mounted) _message('Failed to create account. Please try again.');
@@ -105,9 +91,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   icon: Icons.person_outline,
                   controller: _name,
                   textInputAction: TextInputAction.next,
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Full name is required'
-                      : null,
+                  validator: (v) {
+                    final name = v?.trim() ?? '';
+                    if (name.isEmpty) return 'Full name is required';
+                    if (name.length > 100) {
+                      return 'Full name must be 100 characters or fewer';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 15),
                 AuthInput(
@@ -117,11 +108,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Email address is required'
-                      : (!v.contains('@')
-                            ? 'Enter a valid email address'
-                            : null),
+                  validator: (v) {
+                    final email = v?.trim() ?? '';
+                    if (email.isEmpty) return 'Email address is required';
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                      return 'Enter a valid email address';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 15),
                 AuthInput(
@@ -140,9 +134,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       size: 19,
                     ),
                   ),
-                  validator: (v) => v == null || v.length < 8
-                      ? 'Password must be at least 8 characters'
-                      : null,
+                  validator: (v) {
+                    if (v == null || v.length < 8) {
+                      return 'Password must be at least 8 characters';
+                    }
+                    if (v.length > 128) {
+                      return 'Password must be 128 characters or fewer';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 15),
                 AuthInput(

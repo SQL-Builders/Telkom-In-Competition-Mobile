@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/notifications/deadline_notification_service.dart';
+import 'package:app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/notification_repository.dart';
@@ -39,6 +40,7 @@ class NotificationsController extends AsyncNotifier<List<AppNotification>> {
 
   @override
   Future<List<AppNotification>> build() async {
+    ref.watch(authRevisionProvider);
     final repository = ref.watch(notificationRepositoryProvider);
     await _subscription?.cancel();
 
@@ -108,8 +110,10 @@ class NotificationsController extends AsyncNotifier<List<AppNotification>> {
 class NotificationPreferencesController
     extends AsyncNotifier<NotificationPreferences> {
   @override
-  Future<NotificationPreferences> build() =>
-      ref.watch(notificationRepositoryProvider).fetchPreferences();
+  Future<NotificationPreferences> build() {
+    ref.watch(authRevisionProvider);
+    return ref.watch(notificationRepositoryProvider).fetchPreferences();
+  }
 
   Future<NotificationPreferences> save(
     NotificationPreferences preferences,

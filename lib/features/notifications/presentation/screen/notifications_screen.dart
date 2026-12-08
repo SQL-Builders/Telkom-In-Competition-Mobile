@@ -46,7 +46,7 @@ class NotificationsScreen extends ConsumerWidget {
 
     final competitionId = item.competitionId;
     if (context.mounted && competitionId != null && competitionId.isNotEmpty) {
-      context.push('/my-competitions/$competitionId');
+      context.push('/my-competitions/${Uri.encodeComponent(competitionId)}');
     }
   }
 

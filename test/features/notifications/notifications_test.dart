@@ -73,6 +73,9 @@ class _FakePermissionService implements DeadlineNotificationService {
   Future<void> cancelReminder(String competitionId) async {}
 
   @override
+  Future<void> cancelAllReminders() async {}
+
+  @override
   Future<NotificationPermissionState> getPermissionState() async => state;
 
   @override
