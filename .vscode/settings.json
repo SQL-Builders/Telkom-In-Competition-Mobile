@@ -1,6 +1,6 @@
 {
     "explorer.compactFolders": false,
-    "dart.flutterAdditionalArgs": [
+    "dart.flutterRunAdditionalArgs": [
         "--dart-define-from-file=.env"
     ]
 }
