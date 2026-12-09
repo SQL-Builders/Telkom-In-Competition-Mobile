@@ -23,17 +23,55 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   final CompetitionRepository _repository = const CompetitionRepository();
 
   late final List<Competition> _competitions;
+  late final List<String> _categories;
+
+  String _selectedCategory = 'All';
+  CompetitionFormat? _selectedFormat;
+  bool _savedOnly = false;
 
   @override
   void initState() {
     super.initState();
 
     _competitions = _repository.getCompetitions();
+    _categories = [
+      'All',
+      ...{for (final c in _competitions) c.category},
+    ];
 
     final today = DateTime.now();
 
     _focusedDay = today;
     _selectedDay = today;
+  }
+
+  int get _activeFilterCount =>
+      (_selectedCategory != 'All' ? 1 : 0) +
+      (_selectedFormat != null ? 1 : 0) +
+      (_savedOnly ? 1 : 0);
+
+  void _resetFilters() {
+    setState(() {
+      _selectedCategory = 'All';
+      _selectedFormat = null;
+      _savedOnly = false;
+    });
+  }
+
+  List<Competition> _getFilteredCompetitions(Set<String> bookmarkedIds) {
+    return _competitions.where((competition) {
+      if (_selectedCategory != 'All' &&
+          competition.category != _selectedCategory) {
+        return false;
+      }
+      if (_selectedFormat != null && competition.format != _selectedFormat) {
+        return false;
+      }
+      if (_savedOnly && !bookmarkedIds.contains(competition.id)) {
+        return false;
+      }
+      return true;
+    }).toList();
   }
 
   bool _isSameDay(DateTime first, DateTime second) {
@@ -49,8 +87,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     });
   }
 
-  List<CalendarEvent> _buildCalendarEvents() {
-    return _competitions.map((competition) {
+  List<CalendarEvent> _buildCalendarEvents(List<Competition> competitions) {
+    return competitions.map((competition) {
       return CalendarEvent(
         id: competition.id,
         title: competition.title,
@@ -61,18 +99,208 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }).toList();
   }
 
-  List<Competition> _getSelectedCompetitions() {
-    return _competitions.where((competition) {
+  List<Competition> _getSelectedCompetitions(List<Competition> competitions) {
+    return competitions.where((competition) {
       return _isSameDay(competition.deadline, _selectedDay);
     }).toList();
+  }
+
+  String _formatLabel(CompetitionFormat format) {
+    return switch (format) {
+      CompetitionFormat.online => 'Online',
+      CompetitionFormat.hybrid => 'Hybrid',
+      CompetitionFormat.offline => 'Offline',
+    };
+  }
+
+  Future<void> _openFilterSheet() async {
+    String tempCategory = _selectedCategory;
+    CompetitionFormat? tempFormat = _selectedFormat;
+    bool tempSavedOnly = _savedOnly;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD9DCE2),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Filter Competitions',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF20232B),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setModalState(() {
+                              tempCategory = 'All';
+                              tempFormat = null;
+                              tempSavedOnly = false;
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFE31837),
+                          ),
+                          child: const Text(
+                            'Reset',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Category',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF20232B),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _categories.map((category) {
+                        final selected = tempCategory == category;
+                        return _buildFilterChip(
+                          label: category,
+                          selected: selected,
+                          onTap: () =>
+                              setModalState(() => tempCategory = category),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Format',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF20232B),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildFilterChip(
+                          label: 'All Formats',
+                          selected: tempFormat == null,
+                          onTap: () => setModalState(() => tempFormat = null),
+                        ),
+                        ...CompetitionFormat.values.map((format) {
+                          return _buildFilterChip(
+                            label: _formatLabel(format),
+                            selected: tempFormat == format,
+                            onTap: () =>
+                                setModalState(() => tempFormat = format),
+                          );
+                        }),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: const Color(0xFFE31837),
+                      title: const Text(
+                        'Saved competitions only',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF20232B),
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Only show bookmarked deadlines on the calendar',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF858991),
+                        ),
+                      ),
+                      value: tempSavedOnly,
+                      onChanged: (value) =>
+                          setModalState(() => tempSavedOnly = value),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            _selectedCategory = tempCategory;
+                            _selectedFormat = tempFormat;
+                            _savedOnly = tempSavedOnly;
+                          });
+                          Navigator.pop(sheetContext);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFE31837),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Apply Filters',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final exploreState = ref.watch(exploreControllerProvider);
 
-    final calendarEvents = _buildCalendarEvents();
-    final selectedCompetitions = _getSelectedCompetitions();
+    final filteredCompetitions = _getFilteredCompetitions(
+      exploreState.bookmarkedIds,
+    );
+    final calendarEvents = _buildCalendarEvents(filteredCompetitions);
+    final selectedCompetitions = _getSelectedCompetitions(filteredCompetitions);
 
     final formattedDate = MaterialLocalizations.of(context)
         .formatMediumDate(_selectedDay);
@@ -89,7 +317,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 delegate: SliverChildListDelegate([
                   _buildHeader(context),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+
+                  _buildQuickFilterBar(),
+
+                  const SizedBox(height: 16),
 
                   CompetitionCalendar(
                     focusedDay: _focusedDay,
@@ -105,7 +337,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
                   const CalendarLegend(),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
 
                   _buildScheduleHeader(
                     formattedDate,
@@ -202,7 +434,149 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
         ),
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: _activeFilterCount > 0
+                  ? const Color(0xFFFFE8ED)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: _openFilterSheet,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _activeFilterCount > 0
+                          ? const Color(0xFFE31837)
+                          : const Color(0xFFEDEEF0),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: _activeFilterCount > 0
+                        ? const Color(0xFFE31837)
+                        : const Color(0xFF20232B),
+                  ),
+                ),
+              ),
+            ),
+            if (_activeFilterCount > 0)
+              Positioned(
+                top: -4,
+                right: -4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE31837),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$_activeFilterCount',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _buildQuickFilterBar() {
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          ..._categories.map((category) {
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _buildFilterChip(
+                label: category,
+                selected: _selectedCategory == category,
+                onTap: () => setState(() => _selectedCategory = category),
+              ),
+            );
+          }),
+          if (_selectedFormat != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _buildFilterChip(
+                label: _formatLabel(_selectedFormat!),
+                selected: true,
+                onTap: () => setState(() => _selectedFormat = null),
+                trailingIcon: Icons.close_rounded,
+              ),
+            ),
+          if (_savedOnly)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _buildFilterChip(
+                label: 'Saved',
+                selected: true,
+                onTap: () => setState(() => _savedOnly = false),
+                trailingIcon: Icons.close_rounded,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    IconData? trailingIcon,
+  }) {
+    return Material(
+      color: selected ? const Color(0xFFE31837) : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFFE31837)
+                  : const Color(0xFFEDEEF0),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : const Color(0xFF4B505C),
+                ),
+              ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: 4),
+                Icon(trailingIcon, size: 14, color: Colors.white),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -251,6 +625,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   // Empty State
   Widget _buildEmptyState() {
+    final hasFilters = _activeFilterCount > 0;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
@@ -259,31 +634,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFEDEEF0)),
       ),
-      child: const Column(
+      child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(
+          const Icon(
             Icons.event_available_rounded,
             size: 42,
             color: Color(0xFFB7BBC3),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Text(
-            'No competitions scheduled',
+            hasFilters
+                ? 'No matching competitions'
+                : 'No competitions scheduled',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Color(0xFF20232B),
             ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 6),
           Text(
-            'There are no deadlines on this date.',
+            hasFilters
+                ? 'Try clearing or changing your active filters.'
+                : 'There are no deadlines on this date.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Color(0xFF858991)),
+            style: const TextStyle(fontSize: 12, color: Color(0xFF858991)),
           ),
+          if (hasFilters) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: _resetFilters,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFE31837),
+                side: const BorderSide(color: Color(0xFFE31837)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Reset Filters',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ],
       ),
     );
