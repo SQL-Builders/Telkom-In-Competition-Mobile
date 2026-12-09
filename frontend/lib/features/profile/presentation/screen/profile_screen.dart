@@ -229,6 +229,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     InterestsSkillsCard(
                       skills: profile.combinedInterestsAndSkills,
+                      onEdit: _openInterestsSkills,
                     ),
                     const SizedBox(height: 16),
                     ProfileMenuCard(items: menuItems),
