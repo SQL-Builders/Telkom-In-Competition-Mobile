@@ -32,6 +32,7 @@ library;
 
 import 'package:app/core/notifications/deadline_notification_service.dart';
 import 'package:app/features/bookmarks/presentation/screen/bookmarks_screen.dart';
+import 'package:app/features/team_finder/presentation/screen/team_finder_screen.dart';
 import 'package:app/features/my_competitions/data/mock_deadline_reminder_repository.dart';
 import 'package:app/features/my_competitions/data/my_competitions_repository.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
@@ -260,6 +261,12 @@ GoRouter _testRouter({String initialLocation = '/my-competitions'}) {
         parentNavigatorKey: rootKey,
         builder: (BuildContext context, GoRouterState state) =>
             const BookmarksScreen(),
+      ),
+      GoRoute(
+        path: '/team-finder',
+        parentNavigatorKey: rootKey,
+        builder: (BuildContext context, GoRouterState state) =>
+            TeamFinderScreen(initialQuery: state.uri.queryParameters['q']),
       ),
       GoRoute(
         path: '/my-competitions',
@@ -1529,21 +1536,17 @@ void main() {
       tester,
       find.widgetWithText(OutlinedButton, 'Find Teammates'),
     );
-    expect(
-      _snackBarText('Find Your Team is not available yet.'),
-      findsOneWidget,
-    );
-    await _dismissSnackBar(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(TeamFinderScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await _tapAfterScrolling(
       tester,
       find.widgetWithText(FilledButton, 'Request to Join'),
     );
-    expect(
-      _snackBarText('Find Your Team is not available yet.'),
-      findsOneWidget,
-    );
-    await _dismissSnackBar(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(TeamFinderScreen), findsOneWidget);
   });
 
   testWidgets('deadline reminder card opens the Deadline Reminder screen', (

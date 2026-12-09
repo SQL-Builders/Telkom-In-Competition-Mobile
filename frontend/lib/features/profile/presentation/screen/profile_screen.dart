@@ -3,6 +3,7 @@ import 'package:app/core/notifications/deadline_notification_service.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/my_competitions/presentation/providers/deadline_reminder_providers.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/team_finder/presentation/screen/team_finder_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,23 +80,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  void _showTeamFinderDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.groups_rounded, color: AppColors.primary),
-        title: const Text('Coming soon'),
-        content: const Text(
-          'We’re working on a way to help you find teammates with complementary skills.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
-    );
+  void _openTeamFinder() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/team-finder');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const TeamFinderScreen()),
+      );
+    }
   }
 
   void _openSettingsSheet() {
@@ -205,7 +198,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: Icons.person_outline_rounded,
         title: 'Team Finder · Future',
         subtitle: 'Find teammates with complementary skills',
-        onTap: _showTeamFinderDialog,
+        onTap: _openTeamFinder,
       ),
     ];
 

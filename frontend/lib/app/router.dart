@@ -20,6 +20,7 @@ import 'package:app/features/profile/presentation/screen/edit_profile_screen.dar
 import 'package:app/features/profile/presentation/screen/interests_skills_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
 import 'package:app/features/splash/presentation/screen/splash_screen.dart';
+import 'package:app/features/team_finder/presentation/screen/team_finder_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -144,6 +145,13 @@ final appRouter = GoRouter(
       path: '/profile/history',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const CompetitionHistoryScreen(),
+    ),
+    GoRoute(
+      path: '/team-finder',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => TeamFinderScreen(
+        initialQuery: state.uri.queryParameters['q'],
+      ),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {

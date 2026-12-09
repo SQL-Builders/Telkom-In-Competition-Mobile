@@ -397,22 +397,7 @@ class _TeammateBanner extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            icon: const Icon(Icons.groups_rounded, color: AppColors.primary),
-            title: const Text('Coming soon'),
-            content: const Text(
-              'We’re working on a way to help you find teammates with complementary skills.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Got it'),
-              ),
-            ],
-          ),
-        ),
+        onTap: () => context.push('/team-finder'),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(

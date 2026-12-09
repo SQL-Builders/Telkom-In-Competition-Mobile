@@ -214,13 +214,22 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 16),
                         FindYourTeamSection(
                           teams: participation.teamPreviews,
-                          onActionTap: () => messenger.showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Find Your Team is not available yet.',
-                              ),
-                            ),
-                          ),
+                          onActionTap: () {
+                            final router = GoRouter.maybeOf(context);
+                            if (router != null) {
+                              context.push(
+                                '/team-finder?q=${Uri.encodeComponent(participation.title)}',
+                              );
+                            } else {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Find Your Team is not available yet.',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                         ),
                         const SizedBox(height: 16),
                         const _SectionDivider(),
