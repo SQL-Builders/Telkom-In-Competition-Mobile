@@ -151,6 +151,7 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => TeamFinderScreen(
         initialQuery: state.uri.queryParameters['q'],
+        initialTab: state.uri.queryParameters['tab'],
       ),
     ),
     StatefulShellRoute.indexedStack(

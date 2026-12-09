@@ -44,8 +44,24 @@ class NotificationsScreen extends ConsumerWidget {
       }
     }
 
+    if (!context.mounted) return;
+
+    final refId = item.referenceId;
+    if (refId != null && refId.startsWith('team:incoming:')) {
+      context.push('/team-finder?tab=incoming');
+      return;
+    }
+    if (refId != null && refId.startsWith('team:mine:')) {
+      context.push('/team-finder?tab=mine');
+      return;
+    }
+    if (item.type == NotificationType.team) {
+      context.push('/team-finder?tab=incoming');
+      return;
+    }
+
     final competitionId = item.competitionId;
-    if (context.mounted && competitionId != null && competitionId.isNotEmpty) {
+    if (competitionId != null && competitionId.isNotEmpty) {
       context.push('/my-competitions/${Uri.encodeComponent(competitionId)}');
     }
   }

@@ -45,6 +45,7 @@ class AppNotification {
     required this.isRead,
     required this.createdAt,
     this.competitionId,
+    this.referenceId,
   });
 
   final String id;
@@ -54,6 +55,7 @@ class AppNotification {
   final bool isRead;
   final DateTime createdAt;
   final String? competitionId;
+  final String? referenceId;
 
   factory AppNotification.fromMap(Map<String, dynamic> map) {
     final createdRaw = map['created_at'] as String?;
@@ -64,6 +66,7 @@ class AppNotification {
       message: (map['message'] as String?) ?? '',
       isRead: (map['is_read'] as bool?) ?? false,
       competitionId: map['competition_id'] as String?,
+      referenceId: map['reference_id'] as String?,
       createdAt: createdRaw != null
           ? DateTime.parse(createdRaw).toLocal()
           : DateTime.now(),
@@ -85,6 +88,7 @@ class AppNotification {
       isRead: isRead ?? this.isRead,
       createdAt: createdAt,
       competitionId: competitionId,
+      referenceId: referenceId,
     );
   }
 }
