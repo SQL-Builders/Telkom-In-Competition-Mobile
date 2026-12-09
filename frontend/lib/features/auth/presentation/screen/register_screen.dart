@@ -1,6 +1,7 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,6 +55,49 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   void _message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  void _showLegalSheet({required String title, required String body}) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                body,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.55,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
@@ -176,30 +220,42 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       activeColor: AppColors.primary,
                       visualDensity: VisualDensity.compact,
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(top: 11),
+                        padding: const EdgeInsets.only(top: 11),
                         child: Text.rich(
                           TextSpan(
                             text: 'I agree to the ',
                             children: [
                               TextSpan(
                                 text: 'Terms',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: AppColors.primary,
                                   fontWeight: FontWeight.w700,
                                 ),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => _showLegalSheet(
+                                    title: 'Terms of Service',
+                                    body:
+                                        'Telkom-In-Competition helps students discover competitions, track participation status, and set deadline reminders. You are responsible for keeping your account credentials secure and verifying official competition rules on the organizer website.',
+                                  ),
                               ),
-                              TextSpan(text: ' and '),
+                              const TextSpan(text: ' and '),
                               TextSpan(
                                 text: 'Privacy Policy',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: AppColors.primary,
                                   fontWeight: FontWeight.w700,
                                 ),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => _showLegalSheet(
+                                    title: 'Privacy Policy',
+                                    body:
+                                        'We store only your account email, profile information, competition bookmarks, participation status, and notification preferences to deliver app features. Session tokens are encrypted on your device and you may sign out at any time.',
+                                  ),
                               ),
                             ],
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textSecondary,
                             ),

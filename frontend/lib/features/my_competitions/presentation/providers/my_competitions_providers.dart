@@ -82,6 +82,22 @@ class MyCompetitionsController
     );
   }
 
+  /// Adds a newly tracked competition from Explore/Calendar/Bookmarks into
+  /// My Competitions if it is not already tracked.
+  Future<void> addParticipation(CompetitionParticipation participation) async {
+    final current = state.valueOrNull ?? const <CompetitionParticipation>[];
+    if (current.any((p) => p.competitionId == participation.competitionId)) {
+      return;
+    }
+    final repo = ref.read(myCompetitionsRepositoryProvider);
+    if (repo is MockMyCompetitionsRepository) {
+      await repo.addParticipation(participation);
+    }
+    state = AsyncData(
+      List<CompetitionParticipation>.unmodifiable([participation, ...current]),
+    );
+  }
+
   /// Participation ids with an in-flight bookmark toggle; used to ignore
   /// repeat taps while the previous write is still pending.
   final Set<String> _pendingBookmarkIds = <String>{};

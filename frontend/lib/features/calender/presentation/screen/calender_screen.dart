@@ -7,6 +7,7 @@ import 'package:app/features/explore/data/repositories/competition_repository.da
 import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -145,12 +146,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               .toggleBookmark(competition.id);
                         },
                         onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Competition details will be available soon.',
-                              ),
-                            ),
+                          context.push(
+                            '/my-competitions/${Uri.encodeComponent(competition.id)}',
                           );
                         },
                       ),

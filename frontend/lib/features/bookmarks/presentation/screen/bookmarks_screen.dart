@@ -259,32 +259,8 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
   }
 
   void _handleOpenDetail(_SavedCompetitionItem item) {
-    final participation = item.participation;
-    if (participation != null) {
-      context.push(
-        '/my-competitions/${Uri.encodeComponent(participation.competitionId)}',
-      );
-      return;
-    }
-
-    // Match by category or fallback to competition-1 if opened from Explore
-    final participations =
-        ref.read(myCompetitionsControllerProvider).valueOrNull ?? const [];
-    for (final candidate in participations) {
-      if (candidate.category?.toLowerCase() ==
-          item.competition.category.toLowerCase()) {
-        context.push(
-          '/my-competitions/${Uri.encodeComponent(candidate.competitionId)}',
-        );
-        return;
-      }
-    }
-
-    if (participations.isNotEmpty) {
-      context.push(
-        '/my-competitions/${Uri.encodeComponent(participations.first.competitionId)}',
-      );
-    }
+    final targetId = item.participation?.competitionId ?? item.competition.id;
+    context.push('/my-competitions/${Uri.encodeComponent(targetId)}');
   }
 }
 

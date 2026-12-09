@@ -1,4 +1,7 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/services/auth_session_service.dart';
+import 'package:app/features/explore/data/models/competition.dart' as explore;
+import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
 import 'package:app/features/my_competitions/presentation/screen/deadline_reminder_screen.dart';
@@ -64,7 +67,21 @@ class CompetitionDetailScreen extends ConsumerWidget {
         ),
       ),
       data: (participations) {
-        final participation = _findParticipation(participations);
+        final trackedParticipation = _findParticipation(participations);
+        final exploreState = ref.watch(exploreControllerProvider);
+        final exploreCompetition = trackedParticipation == null
+            ? _findExploreCompetition(exploreState.competitions)
+            : null;
+        final isTracked = trackedParticipation != null;
+        final participation = trackedParticipation ??
+            (exploreCompetition != null
+                ? _participationFromExplore(
+                    exploreCompetition,
+                    isBookmarked: exploreState.bookmarkedIds.contains(
+                      exploreCompetition.id,
+                    ),
+                  )
+                : null);
 
         if (participation == null) {
           return const _NotFoundScaffold();
@@ -100,6 +117,12 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         ? context.pop()
                         : context.go('/my-competitions'),
                     onBookmarkToggle: () async {
+                      if (!isTracked) {
+                        ref
+                            .read(exploreControllerProvider.notifier)
+                            .toggleBookmark(participation.competitionId);
+                        return;
+                      }
                       try {
                         await ref
                             .read(myCompetitionsControllerProvider.notifier)
@@ -204,6 +227,14 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 16),
                         DeadlineReminderCard(
                           onTap: () async {
+                            if (!isTracked) {
+                              await ref
+                                  .read(
+                                    myCompetitionsControllerProvider.notifier,
+                                  )
+                                  .addParticipation(participation);
+                            }
+                            if (!context.mounted) return;
                             final result = await context
                                 .push<DeadlineReminderSaveResult>(
                                   '/my-competitions/${Uri.encodeComponent(participation.competitionId)}/deadline-reminder',
@@ -255,7 +286,20 @@ class CompetitionDetailScreen extends ConsumerWidget {
           ),
           bottomNavigationBar: CompetitionBottomActions(
             registrationStatus: registrationStatus,
+            manageLabel: isTracked ? 'Manage Status' : 'Track Competition',
             onManageStatus: () async {
+              if (!isTracked) {
+                await ref
+                    .read(myCompetitionsControllerProvider.notifier)
+                    .addParticipation(participation);
+                messenger.hideCurrentSnackBar();
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Added to My Competitions as Planned.'),
+                  ),
+                );
+                return;
+              }
               final updatedStatus = await context.push<ParticipationStatus>(
                 '/my-competitions/${Uri.encodeComponent(participation.competitionId)}/update-status',
                 extra: participation,
@@ -287,6 +331,48 @@ class CompetitionDetailScreen extends ConsumerWidget {
       }
     }
     return null;
+  }
+
+  explore.Competition? _findExploreCompetition(
+    List<explore.Competition> competitions,
+  ) {
+    for (final competition in competitions) {
+      if (competition.id == competitionId) {
+        return competition;
+      }
+    }
+    return null;
+  }
+
+  CompetitionParticipation _participationFromExplore(
+    explore.Competition competition, {
+    required bool isBookmarked,
+  }) {
+    final mode = switch (competition.format) {
+      explore.CompetitionFormat.online => CompetitionMode.online,
+      explore.CompetitionFormat.offline => CompetitionMode.offline,
+      explore.CompetitionFormat.hybrid => CompetitionMode.hybrid,
+    };
+    return CompetitionParticipation(
+      id: 'participation-${competition.id}',
+      userId: AuthSessionService.instance.currentUserId ?? 'local-user',
+      competitionId: competition.id,
+      title: competition.title,
+      posterUrl: competition.posterUrl ?? '',
+      startDate: competition.deadline,
+      endDate: competition.deadline.add(const Duration(days: 14)),
+      status: ParticipationStatus.planned,
+      isBookmarked: isBookmarked,
+      category: competition.category,
+      year: competition.deadline.year,
+      description: competition.description,
+      level: CompetitionLevel.national,
+      organizer: 'Telkom University',
+      mode: mode,
+      format: CompetitionFormat.team,
+      registrationDeadline: competition.deadline,
+      fields: competition.keywords,
+    );
   }
 }
 

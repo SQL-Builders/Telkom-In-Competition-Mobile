@@ -15,6 +15,7 @@ import 'package:app/features/notifications/presentation/screen/notification_sett
 import 'package:app/features/notifications/presentation/screen/notifications_screen.dart';
 import 'package:app/features/onboarding/presentation/screen/onboarding_screen.dart';
 import 'package:app/features/profile/presentation/screen/achievements_screen.dart';
+import 'package:app/features/profile/presentation/screen/competition_history_screen.dart';
 import 'package:app/features/profile/presentation/screen/edit_profile_screen.dart';
 import 'package:app/features/profile/presentation/screen/interests_skills_screen.dart';
 import 'package:app/features/profile/presentation/screen/profile_screen.dart';
@@ -138,6 +139,11 @@ final appRouter = GoRouter(
       path: '/profile/achievements',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const AchievementsScreen(),
+    ),
+    GoRoute(
+      path: '/profile/history',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const CompetitionHistoryScreen(),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {

@@ -13,6 +13,7 @@ import '../widgets/interests_skills_card.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_menu_card.dart';
 import 'achievements_screen.dart';
+import 'competition_history_screen.dart';
 import 'edit_profile_screen.dart';
 import 'interests_skills_screen.dart';
 
@@ -55,6 +56,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } else {
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const AchievementsScreen()),
+      );
+    }
+  }
+
+  void _openCompetitionHistory() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push('/profile/history');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const CompetitionHistoryScreen(),
+        ),
       );
     }
   }
@@ -173,7 +187,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: Icons.history_rounded,
         title: 'Competition History',
         subtitle: 'Review your participation journey',
-        onTap: () => _showComingSoonSnackBar('Competition History'),
+        onTap: _openCompetitionHistory,
       ),
       ProfileMenuItemData(
         icon: Icons.workspace_premium_outlined,

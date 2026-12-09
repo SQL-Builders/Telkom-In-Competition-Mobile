@@ -5,6 +5,7 @@ import 'package:app/features/explore/presentation/widgets/competition_card.dart'
 import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
@@ -521,10 +522,8 @@ class CompetitionResults extends ConsumerWidget {
             onBookmark: () => ref
                 .read(exploreControllerProvider.notifier)
                 .toggleBookmark(competition.id),
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Competition details will be available soon.'),
-              ),
+            onTap: () => context.push(
+              '/my-competitions/${Uri.encodeComponent(competition.id)}',
             ),
           ),
           if (competition != competitions.last) const SizedBox(height: 13),

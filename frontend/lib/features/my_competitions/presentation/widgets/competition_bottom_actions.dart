@@ -16,13 +16,17 @@ class CompetitionBottomActions extends StatelessWidget {
     super.key,
     required this.registrationStatus,
     required this.onManageStatus,
+    this.manageLabel = 'Manage Status',
   });
 
   /// Organizer-provided registration status shown on the right button.
   final RegistrationStatus registrationStatus;
 
-  /// Called when Manage Status is tapped; always enabled.
+  /// Called when Manage Status / Track Competition is tapped; always enabled.
   final VoidCallback onManageStatus;
+
+  /// Label of the left action button.
+  final String manageLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +54,7 @@ class CompetitionBottomActions extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Text('Manage Status'),
+                child: Text(manageLabel),
               ),
             ),
             const SizedBox(width: 12),

@@ -90,6 +90,11 @@ class MockMyCompetitionsRepository implements MyCompetitionsRepository {
     );
   }
 
+  Future<void> addParticipation(CompetitionParticipation participation) async {
+    await Future<void>.delayed(mutationLatency);
+    _participations.putIfAbsent(participation.id, () => participation);
+  }
+
   /// Builds a fresh seed map in a stable insertion order.
   ///
   /// Dummy data mengikuti contoh PRD §12.2 (bukan data aktual); TEMPORARY until
