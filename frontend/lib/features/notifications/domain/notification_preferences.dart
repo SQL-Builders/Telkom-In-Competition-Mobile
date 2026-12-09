@@ -1,4 +1,4 @@
-/// User notification preferences backed by Supabase
+/// User notification preferences backed by PostgREST
 /// `public.notification_preferences`.
 class NotificationPreferences {
   const NotificationPreferences({

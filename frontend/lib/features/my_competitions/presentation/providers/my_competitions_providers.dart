@@ -12,7 +12,7 @@ import '../../domain/competition_participation.dart';
 /// Deliberately NOT autoDispose: the in-memory mock is stateful (status and
 /// bookmark changes) and must survive refreshes.
 ///
-/// TODO(api): replace with a Supabase-backed repository implementation when
+/// In-memory repository until wired to the PostgREST participations endpoint.
 /// the backend is ready.
 final myCompetitionsRepositoryProvider = Provider<MyCompetitionsRepository>(
   (ref) => MockMyCompetitionsRepository(),

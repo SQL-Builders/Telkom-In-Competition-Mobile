@@ -2,7 +2,7 @@
 ///
 /// TEMPORARY until the backend integration: this is NOT an API integration, it
 /// exists only so the reminder screen can be built and demoed before the
-/// endpoint contract is available. Replace it with a Supabase/API-backed
+/// endpoint contract is available. Replace it with a PostgREST/API-backed
 /// implementation when the backend is ready (see
 /// `deadlineReminderRepositoryProvider` in the presentation layer).
 library;

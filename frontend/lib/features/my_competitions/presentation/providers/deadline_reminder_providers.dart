@@ -12,7 +12,7 @@ import '../../domain/deadline_reminder.dart';
 /// Deliberately NOT autoDispose: the in-memory mock is stateful (saved
 /// reminders) and must survive refreshes.
 ///
-/// TODO(api): replace with a Supabase-backed repository implementation when
+/// In-memory repository until wired to the PostgREST deadline_reminders endpoint.
 /// the backend is ready.
 final deadlineReminderRepositoryProvider = Provider<DeadlineReminderRepository>(
   (ref) => MockDeadlineReminderRepository(),

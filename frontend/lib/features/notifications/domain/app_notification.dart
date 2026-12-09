@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Category of an in-app notification stored in Supabase `notifications`.
+/// Category of an in-app notification stored in `public.notifications`.
 enum NotificationType {
   deadline,
   update,
@@ -35,7 +35,7 @@ enum NotificationType {
   }
 }
 
-/// Immutable notification record backed by Supabase `public.notifications`.
+/// Immutable notification record backed by PostgREST `public.notifications`.
 class AppNotification {
   const AppNotification({
     required this.id,

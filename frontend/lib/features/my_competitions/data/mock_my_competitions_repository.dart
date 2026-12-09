@@ -3,7 +3,7 @@
 /// Dummy data mengikuti contoh PRD §12.2 (bukan data aktual); TEMPORARY until
 /// REST integration (PRD §13.3). This is NOT an API integration: it exists
 /// only so the UI can be built and demoed before the backend endpoint contract
-/// is available. Replace it with a Supabase/API-backed implementation when the
+/// is available. Replace it with a PostgREST/API-backed implementation when the
 /// backend is ready (see `myCompetitionsRepositoryProvider` in the presentation
 /// layer).
 library;
@@ -16,7 +16,7 @@ import 'my_competitions_repository.dart';
 /// Temporary in-memory implementation of [MyCompetitionsRepository].
 ///
 /// Dummy data mengikuti contoh PRD §12.2 (bukan data aktual); TEMPORARY until
-/// REST integration (PRD §13.3). Replace with a Supabase/API-backed
+/// REST integration (PRD §13.3). Replace with a PostgREST/API-backed
 /// implementation once the backend endpoint contract is available.
 ///
 /// It seeds the PRD §12.2 example rows plus one added Completed row (so the
