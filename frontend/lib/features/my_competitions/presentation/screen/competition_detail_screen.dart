@@ -858,6 +858,9 @@ class _RegisterCompetitionSheetState
   late final TextEditingController _teamController;
   late final TextEditingController _titleController;
   late final TextEditingController _linkController;
+  late final TextEditingController _repoController;
+  late final TextEditingController _figmaController;
+  late final TextEditingController _demoController;
   final _formKey = GlobalKey<FormState>();
   late final List<String> _members;
   late String _stage;
@@ -876,6 +879,9 @@ class _RegisterCompetitionSheetState
     );
     _titleController = TextEditingController(text: existing?.title ?? '');
     _linkController = TextEditingController(text: existing?.proposalUrl ?? '');
+    _repoController = TextEditingController(text: existing?.repositoryUrl ?? '');
+    _figmaController = TextEditingController(text: existing?.figmaUrl ?? '');
+    _demoController = TextEditingController(text: existing?.demoVideoUrl ?? '');
     final teamExtraMembers = team != null
         ? team.members
               .where((m) => !m.isLeader)
@@ -895,7 +901,19 @@ class _RegisterCompetitionSheetState
     _teamController.dispose();
     _titleController.dispose();
     _linkController.dispose();
+    _repoController.dispose();
+    _figmaController.dispose();
+    _demoController.dispose();
     super.dispose();
+  }
+
+  String? _optionalHttpsValidator(String? v) {
+    final trimmed = v?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    if (!trimmed.startsWith('https://') || trimmed.contains(RegExp(r'\s'))) {
+      return 'Link must start with https:// (no spaces)';
+    }
+    return null;
   }
 
   Future<void> _submit() async {
@@ -914,6 +932,9 @@ class _RegisterCompetitionSheetState
           title: _titleController.text,
           teamMembers: _members,
           proposalUrl: _linkController.text,
+          repositoryUrl: _repoController.text,
+          figmaUrl: _figmaController.text,
+          demoVideoUrl: _demoController.text,
           stage: _stage,
         );
       } else {
@@ -924,6 +945,9 @@ class _RegisterCompetitionSheetState
           title: _titleController.text,
           teamMembers: _members,
           proposalUrl: _linkController.text,
+          repositoryUrl: _repoController.text,
+          figmaUrl: _figmaController.text,
+          demoVideoUrl: _demoController.text,
           stage: _stage,
         );
       }
@@ -1040,21 +1064,59 @@ class _RegisterCompetitionSheetState
               TextFormField(
                 controller: _linkController,
                 keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.done,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
-                  labelText: 'Proposal / Pitch Deck Link (optional)',
-                  hintText: 'https://drive.google.com/...',
+                  labelText: 'Google Drive Proposal Link *',
+                  hintText: 'https://drive.google.com/file/d/...',
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final trimmed = v?.trim() ?? '';
-                  if (trimmed.isEmpty) return null;
+                  if (trimmed.isEmpty) {
+                    return 'Google Drive proposal link is required';
+                  }
                   if (!trimmed.startsWith('https://') ||
                       trimmed.contains(RegExp(r'\s'))) {
                     return 'Link must start with https:// (no spaces)';
                   }
                   return null;
                 },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _repoController,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'GitHub Repository Link (optional)',
+                  hintText: 'https://github.com/username/repo',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _optionalHttpsValidator,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _figmaController,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Figma Prototype Link (optional)',
+                  hintText: 'https://figma.com/file/...',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _optionalHttpsValidator,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _demoController,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Demo Video Link (optional)',
+                  hintText: 'https://youtube.com/watch?v=...',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _optionalHttpsValidator,
               ),
               const SizedBox(height: 12),
               Consumer(

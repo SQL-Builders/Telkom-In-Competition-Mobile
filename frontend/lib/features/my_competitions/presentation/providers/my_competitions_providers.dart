@@ -143,8 +143,11 @@ class MyCompetitionsController
     required String teamName,
     required String title,
     List<String> teamMembers = const [],
-    String? proposalUrl,
-    String stage = 'University',
+    required String proposalUrl,
+    String? repositoryUrl,
+    String? figmaUrl,
+    String? demoVideoUrl,
+    String stage = 'Kampus Bandung',
   }) async {
     final repo = ref.read(myCompetitionsRepositoryProvider);
     if (repo is PostgrestMyCompetitionsRepository) {
@@ -155,6 +158,9 @@ class MyCompetitionsController
         title: title,
         teamMembers: teamMembers,
         proposalUrl: proposalUrl,
+        repositoryUrl: repositoryUrl,
+        figmaUrl: figmaUrl,
+        demoVideoUrl: demoVideoUrl,
         stage: stage,
       );
     }
@@ -182,8 +188,11 @@ class MyCompetitionsController
     required String teamName,
     required String title,
     List<String> teamMembers = const [],
-    String? proposalUrl,
-    String stage = 'University',
+    required String proposalUrl,
+    String? repositoryUrl,
+    String? figmaUrl,
+    String? demoVideoUrl,
+    String stage = 'Kampus Bandung',
   }) async {
     final repo = ref.read(myCompetitionsRepositoryProvider);
     if (repo is PostgrestMyCompetitionsRepository) {
@@ -193,6 +202,9 @@ class MyCompetitionsController
         title: title,
         teamMembers: teamMembers,
         proposalUrl: proposalUrl,
+        repositoryUrl: repositoryUrl,
+        figmaUrl: figmaUrl,
+        demoVideoUrl: demoVideoUrl,
         stage: stage,
       );
     }

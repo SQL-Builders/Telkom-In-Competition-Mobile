@@ -18,6 +18,9 @@ class CompetitionSubmission {
     required this.stage,
     required this.status,
     this.proposalUrl,
+    this.repositoryUrl,
+    this.figmaUrl,
+    this.demoVideoUrl,
     this.teamMembers = const [],
     this.score,
     this.feedback = '',
@@ -31,6 +34,9 @@ class CompetitionSubmission {
   final String stage;
   final SubmissionStatus status;
   final String? proposalUrl;
+  final String? repositoryUrl;
+  final String? figmaUrl;
+  final String? demoVideoUrl;
   final List<String> teamMembers;
   final double? score;
   final String feedback;
@@ -71,6 +77,9 @@ class CompetitionSubmission {
       stage: (map['stage'] ?? 'University').toString(),
       status: status,
       proposalUrl: map['proposal_url']?.toString(),
+      repositoryUrl: map['repository_url']?.toString(),
+      figmaUrl: map['figma_url']?.toString(),
+      demoVideoUrl: map['demo_video_url']?.toString(),
       teamMembers: members,
       score: parsedScore,
       feedback: rawFeedback == '[object Object]' ? '' : rawFeedback,

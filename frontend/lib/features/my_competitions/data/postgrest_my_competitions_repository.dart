@@ -120,15 +120,22 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     required String teamName,
     required String title,
     List<String> teamMembers = const [],
-    String? proposalUrl,
-    String stage = 'University',
+    required String proposalUrl,
+    String? repositoryUrl,
+    String? figmaUrl,
+    String? demoVideoUrl,
+    String stage = 'Kampus Bandung',
   }) async {
     final userId = _auth.currentUserId;
     if (!_auth.isInitialized || userId == null) {
       throw Exception('Please sign in to register for this competition.');
     }
 
-    final cleanUrl = proposalUrl?.trim();
+    String? cleanOptional(String? raw) {
+      final t = raw?.trim() ?? '';
+      return t.isEmpty ? null : t;
+    }
+
     final response = await _auth.authorizedRequest(
       method: 'POST',
       uri: ApiConfig.restUri('/submissions'),
@@ -145,9 +152,10 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
         'student_name': 'Student',
         'student_email': '',
         'title': title.trim(),
-        'proposal_url': (cleanUrl != null && cleanUrl.isNotEmpty)
-            ? cleanUrl
-            : null,
+        'proposal_url': proposalUrl.trim(),
+        'repository_url': cleanOptional(repositoryUrl),
+        'figma_url': cleanOptional(figmaUrl),
+        'demo_video_url': cleanOptional(demoVideoUrl),
         'stage': stage,
       },
     );
@@ -197,14 +205,21 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     required String teamName,
     required String title,
     List<String> teamMembers = const [],
-    String? proposalUrl,
-    String stage = 'University',
+    required String proposalUrl,
+    String? repositoryUrl,
+    String? figmaUrl,
+    String? demoVideoUrl,
+    String stage = 'Kampus Bandung',
   }) async {
     if (!_auth.isInitialized || !_auth.hasActiveSession) {
       throw Exception('Please sign in to revise your submission.');
     }
 
-    final cleanUrl = proposalUrl?.trim();
+    String? cleanOptional(String? raw) {
+      final t = raw?.trim() ?? '';
+      return t.isEmpty ? null : t;
+    }
+
     final response = await _auth.authorizedRequest(
       method: 'PATCH',
       uri: ApiConfig.restUri('/submissions', {'id': 'eq.$submissionId'}),
@@ -216,9 +231,10 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
             .where((m) => m.isNotEmpty)
             .toList(),
         'title': title.trim(),
-        'proposal_url': (cleanUrl != null && cleanUrl.isNotEmpty)
-            ? cleanUrl
-            : null,
+        'proposal_url': proposalUrl.trim(),
+        'repository_url': cleanOptional(repositoryUrl),
+        'figma_url': cleanOptional(figmaUrl),
+        'demo_video_url': cleanOptional(demoVideoUrl),
         'stage': stage,
       },
     );
