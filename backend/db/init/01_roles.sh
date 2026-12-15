@@ -14,6 +14,9 @@ psql -v ON_ERROR_STOP=1 \
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
       CREATE ROLE authenticated NOLOGIN;
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin') THEN
+      CREATE ROLE admin NOLOGIN;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator') THEN
       CREATE ROLE authenticator NOINHERIT LOGIN;
     END IF;
@@ -27,4 +30,5 @@ psql -v ON_ERROR_STOP=1 \
 
   GRANT web_anon TO authenticator;
   GRANT authenticated TO authenticator;
+  GRANT admin TO authenticator;
 EOSQL

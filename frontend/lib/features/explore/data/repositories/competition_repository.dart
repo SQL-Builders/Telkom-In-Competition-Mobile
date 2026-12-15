@@ -1,10 +1,79 @@
+import 'dart:convert';
+
+import 'package:app/core/config/api_config.dart';
+import 'package:app/core/services/auth_session_service.dart';
+import 'package:http/http.dart' as http;
+
 import '../models/competition.dart';
 
-/// Replace this fixture source with the competition API when it is available.
 class CompetitionRepository {
   const CompetitionRepository();
 
+  /// Synchronous fallback list used for initial state & widget tests.
   List<Competition> getCompetitions() => _demoCompetitions;
+
+  /// Fetches live non-draft competitions from PostgREST `/rest/competitions`.
+  Future<List<Competition>> fetchCompetitions() async {
+    if (!AuthSessionService.instance.isInitialized) return _demoCompetitions;
+
+    final uri = ApiConfig.restUri('/competitions', {
+      'select': '*',
+      'status': 'neq.draft',
+      'order': 'deadline.asc',
+    });
+
+    final http.Response response;
+    if (AuthSessionService.instance.hasActiveSession) {
+      response = await AuthSessionService.instance.authorizedRequest(
+        method: 'GET',
+        uri: uri,
+      );
+    } else {
+      response = await http.get(uri, headers: {'Accept': 'application/json'});
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Failed to load competitions (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) return const [];
+
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(_fromRow)
+        .toList(growable: false);
+  }
+
+  static Competition _fromRow(Map<String, dynamic> row) {
+    final rawDeadline =
+        row['registration_deadline'] ?? row['deadline'] ?? row['created_at'];
+    final parsedDeadline =
+        DateTime.tryParse(rawDeadline?.toString() ?? '')?.toLocal() ??
+        DateTime.now().add(const Duration(days: 14));
+
+    final rawFormat = (row['format'] ?? 'online').toString().toLowerCase();
+    final format = switch (rawFormat) {
+      'offline' => CompetitionFormat.offline,
+      'hybrid' => CompetitionFormat.hybrid,
+      _ => CompetitionFormat.online,
+    };
+
+    final keywords = (row['keywords'] is List)
+        ? (row['keywords'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
+
+    return Competition(
+      id: (row['id'] ?? '').toString(),
+      title: (row['title'] ?? '').toString(),
+      category: (row['category'] ?? 'General').toString(),
+      description: (row['description'] ?? '').toString(),
+      keywords: keywords,
+      deadline: parsedDeadline,
+      format: format,
+      posterUrl: row['poster_url']?.toString(),
+    );
+  }
 }
 
 final _demoCompetitions = <Competition>[

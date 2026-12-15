@@ -18,6 +18,7 @@ pub struct Claims {
 
 pub fn issue_access_token(
     user_id: Uuid,
+    role: &str,
     secret: &str,
     ttl_seconds: i64,
 ) -> Result<(String, i64), AppError> {
@@ -25,7 +26,7 @@ pub fn issue_access_token(
     let exp = now + ttl_seconds;
     let claims = Claims {
         sub: user_id.to_string(),
-        role: "authenticated".to_string(),
+        role: role.to_string(),
         iat: now,
         exp,
     };
@@ -51,7 +52,7 @@ pub fn verify_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> 
     )
     .map_err(|_| AppError::Unauthorized("Invalid or expired token"))?;
 
-    if data.claims.role != "authenticated" {
+    if data.claims.role != "authenticated" && data.claims.role != "admin" {
         return Err(AppError::Unauthorized("Invalid token role"));
     }
 

@@ -27,6 +27,10 @@ async fn main() {
         .await
         .expect("failed to connect to PostgreSQL");
 
+    if let Err(err) = auth::ensure_bootstrap_admin(&pool, &config).await {
+        tracing::warn!(error = ?err, "bootstrap admin setup skipped");
+    }
+
     let state = AppState {
         pool,
         config: config.clone(),

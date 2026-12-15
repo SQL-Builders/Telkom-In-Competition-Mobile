@@ -3,7 +3,6 @@ import 'package:app/features/calender/presentation/widgets/calender_competition_
 import 'package:app/features/calender/presentation/widgets/calender_legend.dart';
 import 'package:app/features/calender/presentation/widgets/competition_calender.dart';
 import 'package:app/features/explore/data/models/competition.dart';
-import 'package:app/features/explore/data/repositories/competition_repository.dart';
 import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,11 +19,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   late DateTime _focusedDay;
   late DateTime _selectedDay;
 
-  final CompetitionRepository _repository = const CompetitionRepository();
-
-  late final List<Competition> _competitions;
-  late final List<String> _categories;
-
   String _selectedCategory = 'All';
   CompetitionFormat? _selectedFormat;
   bool _savedOnly = false;
@@ -33,17 +27,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   void initState() {
     super.initState();
 
-    _competitions = _repository.getCompetitions();
-    _categories = [
-      'All',
-      ...{for (final c in _competitions) c.category},
-    ];
-
     final today = DateTime.now();
 
     _focusedDay = today;
     _selectedDay = today;
   }
+
+  List<String> _deriveCategories(List<Competition> competitions) => [
+    'All',
+    ...{for (final c in competitions) c.category},
+  ];
 
   int get _activeFilterCount =>
       (_selectedCategory != 'All' ? 1 : 0) +
@@ -58,8 +51,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     });
   }
 
-  List<Competition> _getFilteredCompetitions(Set<String> bookmarkedIds) {
-    return _competitions.where((competition) {
+  List<Competition> _getFilteredCompetitions(
+    List<Competition> competitions,
+    Set<String> bookmarkedIds,
+  ) {
+    return competitions.where((competition) {
       if (_selectedCategory != 'All' &&
           competition.category != _selectedCategory) {
         return false;
@@ -113,7 +109,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     };
   }
 
-  Future<void> _openFilterSheet() async {
+  Future<void> _openFilterSheet(List<String> categories) async {
     String tempCategory = _selectedCategory;
     CompetitionFormat? tempFormat = _selectedFormat;
     bool tempSavedOnly = _savedOnly;
@@ -190,7 +186,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: _categories.map((category) {
+                      children: categories.map((category) {
                         final selected = tempCategory == category;
                         return _buildFilterChip(
                           label: category,
@@ -295,8 +291,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final exploreState = ref.watch(exploreControllerProvider);
+    final competitions = exploreState.competitions;
+    final categories = _deriveCategories(competitions);
 
     final filteredCompetitions = _getFilteredCompetitions(
+      competitions,
       exploreState.bookmarkedIds,
     );
     final calendarEvents = _buildCalendarEvents(filteredCompetitions);
@@ -315,11 +314,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  _buildHeader(context),
+                  _buildHeader(context, categories),
 
                   const SizedBox(height: 16),
 
-                  _buildQuickFilterBar(),
+                  _buildQuickFilterBar(categories),
 
                   const SizedBox(height: 16),
 
@@ -394,7 +393,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   // Header
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, List<String> categories) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -443,7 +442,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   : Colors.white,
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
-                onTap: _openFilterSheet,
+                onTap: () => _openFilterSheet(categories),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   width: 42,
@@ -495,13 +494,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  Widget _buildQuickFilterBar() {
+  Widget _buildQuickFilterBar(List<String> categories) {
     return SizedBox(
       height: 36,
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
-          ..._categories.map((category) {
+          ...categories.map((category) {
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: _buildFilterChip(

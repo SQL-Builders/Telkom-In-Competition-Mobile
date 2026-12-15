@@ -1,10 +1,13 @@
 /// Riverpod providers for the My Competitions feature.
 library;
 
+import 'package:app/core/services/auth_session_service.dart';
+import 'package:app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/mock_my_competitions_repository.dart';
 import '../../data/my_competitions_repository.dart';
+import '../../data/postgrest_my_competitions_repository.dart';
 import '../../domain/competition_participation.dart';
 
 /// Provides the [MyCompetitionsRepository] used by the feature.
@@ -15,7 +18,9 @@ import '../../domain/competition_participation.dart';
 /// In-memory repository until wired to the PostgREST participations endpoint.
 /// the backend is ready.
 final myCompetitionsRepositoryProvider = Provider<MyCompetitionsRepository>(
-  (ref) => MockMyCompetitionsRepository(),
+  (ref) => AuthSessionService.instance.isInitialized
+      ? PostgrestMyCompetitionsRepository()
+      : MockMyCompetitionsRepository(),
 );
 
 /// Loads and mutates the signed-in user's competition participations.
@@ -57,8 +62,10 @@ final activeParticipationCountProvider = Provider<int>(
 class MyCompetitionsController
     extends AsyncNotifier<List<CompetitionParticipation>> {
   @override
-  Future<List<CompetitionParticipation>> build() =>
-      ref.watch(myCompetitionsRepositoryProvider).fetchParticipations();
+  Future<List<CompetitionParticipation>> build() {
+    ref.watch(authRevisionProvider);
+    return ref.watch(myCompetitionsRepositoryProvider).fetchParticipations();
+  }
 
   /// Updates the status of the participation with [participationId] to
   /// [newStatus] and publishes the refreshed list to the UI.
@@ -90,11 +97,14 @@ class MyCompetitionsController
       return;
     }
     final repo = ref.read(myCompetitionsRepositoryProvider);
-    if (repo is MockMyCompetitionsRepository) {
+    var saved = participation;
+    if (repo is PostgrestMyCompetitionsRepository) {
+      saved = await repo.addParticipation(participation);
+    } else if (repo is MockMyCompetitionsRepository) {
       await repo.addParticipation(participation);
     }
     state = AsyncData(
-      List<CompetitionParticipation>.unmodifiable([participation, ...current]),
+      List<CompetitionParticipation>.unmodifiable([saved, ...current]),
     );
   }
 

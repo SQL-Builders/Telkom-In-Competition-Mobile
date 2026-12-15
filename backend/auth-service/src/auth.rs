@@ -65,6 +65,7 @@ pub struct UserSummary {
     pub id: Uuid,
     pub email: String,
     pub full_name: String,
+    pub role: String,
 }
 
 #[derive(Serialize)]
@@ -157,6 +158,7 @@ pub async fn register(
 
     let (access_token, expires_at) = issue_access_token(
         user_id,
+        "authenticated",
         &state.config.jwt_secret,
         state.config.access_token_ttl_seconds,
     )?;
@@ -171,6 +173,7 @@ pub async fn register(
                 id: user_id,
                 email,
                 full_name: full_name.to_string(),
+                role: "authenticated".to_string(),
             },
         }),
     ))
@@ -186,7 +189,7 @@ pub async fn login(
     }
 
     let row = sqlx::query(
-        "SELECT u.id, u.email, u.password_hash, p.full_name \
+        "SELECT u.id, u.email, u.password_hash, u.role, p.full_name \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.email = $1",
@@ -201,6 +204,7 @@ pub async fn login(
 
     let user_id: Uuid = row.try_get("id")?;
     let stored_hash: String = row.try_get("password_hash")?;
+    let role: String = row.try_get("role")?;
     let full_name: String = row.try_get("full_name")?;
 
     verify_password(&req.password, &stored_hash)?;
@@ -226,6 +230,7 @@ pub async fn login(
 
     let (access_token, expires_at) = issue_access_token(
         user_id,
+        &role,
         &state.config.jwt_secret,
         state.config.access_token_ttl_seconds,
     )?;
@@ -238,6 +243,7 @@ pub async fn login(
             id: user_id,
             email,
             full_name,
+            role,
         },
     }))
 }
@@ -269,7 +275,7 @@ pub async fn refresh(
     let user_id: Uuid = row.try_get("user_id")?;
 
     let user_row = sqlx::query(
-        "SELECT u.email, p.full_name \
+        "SELECT u.email, u.role, p.full_name \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.id = $1",
@@ -279,6 +285,7 @@ pub async fn refresh(
     .await?;
 
     let email: String = user_row.try_get("email")?;
+    let role: String = user_row.try_get("role")?;
     let full_name: String = user_row.try_get("full_name")?;
 
     let new_refresh = generate_opaque_token();
@@ -298,6 +305,7 @@ pub async fn refresh(
 
     let (access_token, expires_at) = issue_access_token(
         user_id,
+        &role,
         &state.config.jwt_secret,
         state.config.access_token_ttl_seconds,
     )?;
@@ -310,6 +318,7 @@ pub async fn refresh(
             id: user_id,
             email,
             full_name,
+            role,
         },
     }))
 }
@@ -349,7 +358,7 @@ pub async fn me(
 ) -> Result<Json<UserSummary>, AppError> {
     let user_id = extract_bearer_user(&headers, &state.config.jwt_secret)?;
     let row = sqlx::query(
-        "SELECT u.id, u.email, p.full_name \
+        "SELECT u.id, u.email, u.role, p.full_name \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.id = $1",
@@ -366,6 +375,7 @@ pub async fn me(
         id: row.try_get("id")?,
         email: row.try_get("email")?,
         full_name: row.try_get("full_name")?,
+        role: row.try_get("role")?,
     }))
 }
 
@@ -451,6 +461,61 @@ pub async fn reset_password(
     Ok(Json(MessageResponse {
         message: "Password has been reset successfully.",
     }))
+}
+
+pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<(), AppError> {
+    let (Some(raw_email), Some(raw_password)) = (
+        config.admin_bootstrap_email.as_deref(),
+        config.admin_bootstrap_password.as_deref(),
+    ) else {
+        return Ok(());
+    };
+
+    let email = normalize_email(raw_email)?;
+    validate_password(raw_password)?;
+
+    let mut tx = pool.begin().await?;
+    let existing = sqlx::query("SELECT id FROM auth.users WHERE email = $1")
+        .bind(&email)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+    if let Some(row) = existing {
+        let user_id: Uuid = row.try_get("id")?;
+        sqlx::query("UPDATE auth.users SET role = 'admin', updated_at = now() WHERE id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        tracing::info!(user_id = %user_id, "bootstrap admin role ensured");
+        return Ok(());
+    }
+
+    let password_hash = hash_password(raw_password)?;
+    let row = sqlx::query(
+        "INSERT INTO auth.users (email, password_hash, role) VALUES ($1, $2, 'admin') RETURNING id",
+    )
+    .bind(&email)
+    .bind(&password_hash)
+    .fetch_one(&mut *tx)
+    .await?;
+    let user_id: Uuid = row.try_get("id")?;
+
+    sqlx::query("INSERT INTO public.profiles (user_id, email, full_name) VALUES ($1, $2, $3)")
+        .bind(user_id)
+        .bind(&email)
+        .bind("Admin Telkom")
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query("INSERT INTO public.notification_preferences (user_id) VALUES ($1)")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+    tracing::info!(user_id = %user_id, "bootstrap admin account created");
+    Ok(())
 }
 
 fn extract_bearer_user(headers: &HeaderMap, secret: &str) -> Result<Uuid, AppError> {

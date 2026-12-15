@@ -1,3 +1,4 @@
+import 'package:app/core/services/auth_session_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/competition.dart';
@@ -108,7 +109,17 @@ class ExploreState {
 class ExploreController extends StateNotifier<ExploreState> {
   ExploreController(CompetitionRepository repository)
     : _repository = repository,
-      super(ExploreState(competitions: repository.getCompetitions()));
+      super(
+        ExploreState(
+          competitions: AuthSessionService.instance.isInitialized
+              ? const []
+              : repository.getCompetitions(),
+        ),
+      ) {
+    if (AuthSessionService.instance.isInitialized) {
+      loadRemote();
+    }
+  }
 
   final CompetitionRepository _repository;
 
@@ -136,7 +147,26 @@ class ExploreController extends StateNotifier<ExploreState> {
     );
   }
 
+  Future<void> loadRemote() async {
+    try {
+      final remote = await _repository.fetchCompetitions();
+      if (!mounted) return;
+      state = state.copyWith(competitions: remote, clearError: true);
+    } catch (_) {
+      if (!mounted) return;
+      if (state.competitions.isEmpty) {
+        state = state.copyWith(
+          errorMessage: 'We couldn’t load competitions. Please try again.',
+        );
+      }
+    }
+  }
+
   void reload() {
+    if (AuthSessionService.instance.isInitialized) {
+      loadRemote();
+      return;
+    }
     try {
       state = state.copyWith(
         competitions: _repository.getCompetitions(),
