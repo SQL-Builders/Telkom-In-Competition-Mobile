@@ -825,7 +825,7 @@ void main() {
         findsOneWidget,
       );
       final openButton = tester.widget<FilledButton>(_registrationButton());
-      expect(openButton.onPressed, isNull);
+      expect(openButton.onPressed, isNotNull);
       expect(
         find.descendant(
           of: _bottomBar(),
@@ -888,7 +888,7 @@ void main() {
   );
 
   testWidgets(
-    'bottom actions keep Manage Status enabled and registration disabled',
+    'bottom actions enable registration when open and disable it when closed',
     (WidgetTester tester) async {
       final now = DateTime.now();
 
@@ -912,7 +912,7 @@ void main() {
       );
       expect(
         tester.widget<FilledButton>(_registrationButton()).onPressed,
-        isNull,
+        isNotNull,
       );
 
       // Closed fixture: the informational button stays disabled too.

@@ -108,6 +108,39 @@ class MyCompetitionsController
     );
   }
 
+  /// Submits a competition registration/proposal to PostgREST `/rest/submissions`
+  /// and automatically tracks/marks the competition as [ParticipationStatus.registered].
+  Future<void> submitRegistration({
+    required CompetitionParticipation participation,
+    required String teamName,
+    required String title,
+    String? proposalUrl,
+    String stage = 'University',
+  }) async {
+    final repo = ref.read(myCompetitionsRepositoryProvider);
+    if (repo is PostgrestMyCompetitionsRepository) {
+      await repo.submitRegistration(
+        competitionId: participation.competitionId,
+        teamName: teamName,
+        title: title,
+        proposalUrl: proposalUrl,
+        stage: stage,
+      );
+    }
+
+    final current = state.valueOrNull ?? const <CompetitionParticipation>[];
+    final existing = current.where(
+      (p) => p.competitionId == participation.competitionId,
+    );
+    if (existing.isEmpty) {
+      await addParticipation(
+        participation.copyWith(status: ParticipationStatus.registered),
+      );
+    } else {
+      await updateStatus(existing.first.id, ParticipationStatus.registered);
+    }
+  }
+
   /// Participation ids with an in-flight bookmark toggle; used to ignore
   /// repeat taps while the previous write is still pending.
   final Set<String> _pendingBookmarkIds = <String>{};

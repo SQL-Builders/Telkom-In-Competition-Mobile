@@ -16,6 +16,7 @@ class CompetitionBottomActions extends StatelessWidget {
     super.key,
     required this.registrationStatus,
     required this.onManageStatus,
+    this.onRegister,
     this.manageLabel = 'Manage Status',
   });
 
@@ -25,11 +26,15 @@ class CompetitionBottomActions extends StatelessWidget {
   /// Called when Manage Status / Track Competition is tapped; always enabled.
   final VoidCallback onManageStatus;
 
+  /// Called when Registration Open is tapped.
+  final VoidCallback? onRegister;
+
   /// Label of the left action button.
   final String manageLabel;
 
   @override
   Widget build(BuildContext context) {
+    final isOpen = registrationStatus == RegistrationStatus.open;
     return SafeArea(
       top: false,
       child: Container(
@@ -61,8 +66,10 @@ class CompetitionBottomActions extends StatelessWidget {
             Expanded(
               flex: 3,
               child: FilledButton(
-                onPressed: null,
+                onPressed: isOpen ? onRegister : null,
                 style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
                   disabledBackgroundColor: AppColors.primary,
                   disabledForegroundColor: AppColors.textOnPrimary,
                   padding: const EdgeInsets.symmetric(
@@ -75,9 +82,7 @@ class CompetitionBottomActions extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  registrationStatus == RegistrationStatus.open
-                      ? 'Registration Open'
-                      : 'Registration Closed',
+                  isOpen ? 'Registration Open' : 'Registration Closed',
                 ),
               ),
             ),

@@ -113,6 +113,49 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     return participation;
   }
 
+  Future<void> submitRegistration({
+    required String competitionId,
+    required String teamName,
+    required String title,
+    String? proposalUrl,
+    String stage = 'University',
+  }) async {
+    final userId = _auth.currentUserId;
+    if (!_auth.isInitialized || userId == null) {
+      throw Exception('Please sign in to register for this competition.');
+    }
+
+    final cleanUrl = proposalUrl?.trim();
+    final response = await _auth.authorizedRequest(
+      method: 'POST',
+      uri: ApiConfig.restUri('/submissions'),
+      headers: const {'Prefer': 'return=representation'},
+      body: {
+        'competition_id': competitionId,
+        'user_id': userId,
+        'team_name': teamName.trim(),
+        'student_name': 'Student',
+        'student_email': '',
+        'title': title.trim(),
+        'proposal_url': (cleanUrl != null && cleanUrl.isNotEmpty)
+            ? cleanUrl
+            : null,
+        'stage': stage,
+      },
+    );
+
+    if (response.statusCode == 409) {
+      throw Exception(
+        'You have already submitted a registration for this competition.',
+      );
+    }
+    _ensureSuccess(
+      response.statusCode,
+      response.body,
+      'Failed to submit competition registration.',
+    );
+  }
+
   static CompetitionParticipation _fromRow(Map<String, dynamic> row) {
     final comp = row['competitions'] is Map<String, dynamic>
         ? row['competitions'] as Map<String, dynamic>
