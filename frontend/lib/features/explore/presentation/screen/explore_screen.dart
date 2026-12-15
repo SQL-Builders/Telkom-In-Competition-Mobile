@@ -21,8 +21,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   Future<void> _handleRefresh() async {
     setState(() => _isRefreshing = true);
     try {
-      ref.invalidate(exploreControllerProvider);
-      await Future<void>.delayed(const Duration(milliseconds: 350));
+      await ref.read(exploreControllerProvider.notifier).loadRemote();
     } finally {
       if (mounted) {
         setState(() => _isRefreshing = false);

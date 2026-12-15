@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
+import 'package:app/features/explore/data/models/competition.dart';
+import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,69 +23,64 @@ class _CompetitionBannerCarouselState
 
   int _currentIndex = 0;
 
-  static const int _bannerCount = 3;
-
-  bool _isBookmarked(String participationId, bool fallback) {
-    final participations =
-        ref.watch(myCompetitionsControllerProvider).valueOrNull;
-    if (participations == null) return fallback;
-    for (final p in participations) {
-      if (p.id == participationId) return p.isBookmarked;
-    }
-    return fallback;
-  }
-
-  Future<void> _toggleBookmark(String participationId) async {
-    try {
-      await ref
-          .read(myCompetitionsControllerProvider.notifier)
-          .toggleBookmark(participationId);
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not update bookmark. Please try again.'),
-        ),
-      );
-    }
-  }
-
-  List<Widget> get _banners => [
-    CompetitionCard(
-      organization: 'Telkom-In-Competition',
-      category: 'UI/UX Design',
-      title: 'National UI/UX Design Challenge 2026',
-      deadline: '28 Mar 2026',
-      mode: 'Online',
-      isBookmarked: _isBookmarked('participation-1', false),
-      onBookmarkTap: () => _toggleBookmark('participation-1'),
-      onTap: () => context.push('/my-competitions/competition-1'),
-    ),
-
-    CompetitionCard(
-      organization: 'Google Developer Student Clubs',
-      category: 'Mobile Development',
-      title: 'National Mobile App Innovation Challenge 2026',
-      deadline: '15 Apr 2026',
-      mode: 'Hybrid',
-      isBookmarked: _isBookmarked('participation-2', true),
-      gradientColors: const [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-      onBookmarkTap: () => _toggleBookmark('participation-2'),
-      onTap: () => context.push('/my-competitions/competition-2'),
-    ),
-
-    CompetitionCard(
-      organization: 'Indonesian Young Entrepreneur',
-      category: 'Business Plan',
-      title: 'National Startup Business Plan Competition 2026',
-      deadline: '30 Apr 2026',
-      mode: 'Offline',
-      isBookmarked: _isBookmarked('participation-3', false),
-      gradientColors: const [Color(0xFF0D9488), Color(0xFF065F46)],
-      onBookmarkTap: () => _toggleBookmark('participation-3'),
-      onTap: () => context.push('/my-competitions/competition-3'),
-    ),
+  static const _gradients = <List<Color>>[
+    [Color(0xFFE31837), Color(0xFFB3122B)],
+    [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+    [Color(0xFF0D9488), Color(0xFF065F46)],
+    [Color(0xFF7C3AED), Color(0xFF5B21B6)],
   ];
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final d = date.day.toString().padLeft(2, '0');
+    return '$d ${months[date.month - 1]} ${date.year}';
+  }
+
+  String _formatMode(CompetitionFormat format) => switch (format) {
+    CompetitionFormat.online => 'Online',
+    CompetitionFormat.hybrid => 'Hybrid',
+    CompetitionFormat.offline => 'Offline',
+  };
+
+  List<Widget> _buildBanners(ExploreState exploreState) {
+    final items = exploreState.competitions.take(5).toList(growable: false);
+    if (items.isEmpty) {
+      return [
+        CompetitionCard(
+          organization: 'Telkom-In-Competition',
+          category: 'Competition',
+          title: 'Loading upcoming competitions...',
+          deadline: 'Soon',
+          mode: 'Online',
+          isBookmarked: false,
+          onBookmarkTap: () {},
+          onTap: () {},
+        ),
+      ];
+    }
+
+    return List.generate(items.length, (index) {
+      final comp = items[index];
+      final gradient = _gradients[index % _gradients.length];
+      return CompetitionCard(
+        organization: 'Telkom-In-Competition',
+        category: comp.category,
+        title: comp.title,
+        deadline: _formatDate(comp.deadline),
+        mode: _formatMode(comp.format),
+        gradientColors: gradient,
+        isBookmarked: exploreState.bookmarkedIds.contains(comp.id),
+        onBookmarkTap: () => ref
+            .read(exploreControllerProvider.notifier)
+            .toggleBookmark(comp.id),
+        onTap: () =>
+            context.push('/my-competitions/${Uri.encodeComponent(comp.id)}'),
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -94,8 +90,10 @@ class _CompetitionBannerCarouselState
 
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted || !_pageController.hasClients) return;
+      final count = ref.read(exploreControllerProvider).competitions.take(5).length;
+      if (count <= 1) return;
 
-      final nextIndex = (_currentIndex + 1) % _bannerCount;
+      final nextIndex = (_currentIndex + 1) % count;
 
       _pageController.animateToPage(
         nextIndex,
@@ -114,13 +112,17 @@ class _CompetitionBannerCarouselState
 
   @override
   Widget build(BuildContext context) {
+    final exploreState = ref.watch(exploreControllerProvider);
+    final banners = _buildBanners(exploreState);
+    final safeIndex = _currentIndex >= banners.length ? 0 : _currentIndex;
+
     return Column(
       children: [
         SizedBox(
           height: 200,
           child: PageView.builder(
             controller: _pageController,
-            itemCount: _banners.length,
+            itemCount: banners.length,
             onPageChanged: (index) {
               setState(() {
                 _currentIndex = index;
@@ -129,7 +131,7 @@ class _CompetitionBannerCarouselState
             itemBuilder: (context, index) {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: _banners[index],
+                child: banners[index],
               );
             },
           ),
@@ -140,8 +142,8 @@ class _CompetitionBannerCarouselState
         // Page Indicator
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(_banners.length, (index) {
-            final isActive = index == _currentIndex;
+          children: List.generate(banners.length, (index) {
+            final isActive = index == safeIndex;
 
             return AnimatedContainer(
               duration: const Duration(milliseconds: 250),

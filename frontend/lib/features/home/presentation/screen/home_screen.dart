@@ -1,3 +1,5 @@
+import 'package:app/features/explore/data/models/competition.dart';
+import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:app/features/home/presentation/widgets/blob_clipper.dart';
 import 'package:app/features/home/presentation/widgets/category_item.dart';
 import 'package:app/features/home/presentation/widgets/competition_banner_carousel.dart';
@@ -28,7 +30,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _showSuggestions = true;
   String _searchQuery = '';
 
-  final List<Map<String, String>> _recommendedCompetitions = [
+  String _assetForCategory(String category) {
+    final lower = category.toLowerCase();
+    if (lower.contains('ui') || lower.contains('ux') || lower.contains('design')) {
+      return 'assets/images/recommended_uiux.jpg';
+    }
+    if (lower.contains('data') || lower.contains('ai') || lower.contains('ml')) {
+      return 'assets/images/recommended_datascience.jpg';
+    }
+    if (lower.contains('business') || lower.contains('marketing')) {
+      return 'assets/images/recommended_business.jpg';
+    }
+    return 'assets/images/recommended_innovation.jpg';
+  }
+
+  String _formatDeadline(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final d = date.day.toString().padLeft(2, '0');
+    return '$d ${months[date.month - 1]} ${date.year}';
+  }
+
+  List<Map<String, String>> _mapToRecommendedCards(
+    List<Competition> competitions,
+  ) {
+    if (competitions.isEmpty) return _fallbackRecommendedCompetitions;
+    return competitions
+        .map(
+          (c) => {
+            'id': c.id,
+            'image': _assetForCategory(c.category),
+            'title': c.title,
+            'category': c.category,
+            'deadline': _formatDeadline(c.deadline),
+          },
+        )
+        .toList(growable: false);
+  }
+
+  final List<Map<String, String>> _fallbackRecommendedCompetitions = [
     {
       'id': 'competition-3',
       'image': 'assets/images/recommended_innovation.jpg',
@@ -112,6 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() => _isRefreshing = true);
     try {
       await Future.wait([
+        ref.read(exploreControllerProvider.notifier).loadRemote(),
         ref.read(notificationsControllerProvider.notifier).refresh(),
         ref.read(myCompetitionsControllerProvider.notifier).refresh(),
         Future<void>.delayed(const Duration(milliseconds: 350)),
@@ -125,9 +168,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final exploreState = ref.watch(exploreControllerProvider);
+    final recommendedCompetitions = _mapToRecommendedCards(
+      exploreState.competitions,
+    );
     final query = _searchQuery.trim().toLowerCase();
 
-    final filteredCompetitions = _recommendedCompetitions.where((competition) {
+    final filteredCompetitions = recommendedCompetitions.where((competition) {
       final title = competition['title']!.toLowerCase();
       final category = competition['category']!.toLowerCase();
 
@@ -138,7 +185,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final allSuggestions = <String>{
       ..._searchRecommendations,
-      ..._recommendedCompetitions.map(
+      ...recommendedCompetitions.map(
         (competition) => competition['category']!,
       ),
     }.toList();
@@ -642,7 +689,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               GridView.builder(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _recommendedCompetitions.length,
+                              itemCount: recommendedCompetitions.length,
                               gridDelegate:
                                   const SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: 2,
@@ -652,7 +699,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                               itemBuilder: (context, index) {
                                 final competition =
-                                    _recommendedCompetitions[index];
+                                    recommendedCompetitions[index];
 
                                 return RecommendedCard(
                                   image: competition['image']!,
@@ -660,7 +707,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   category: competition['category']!,
                                   deadline: competition['deadline']!,
                                   onTap: () => context.push(
-                                    '/my-competitions/${competition['id']}',
+                                    '/my-competitions/${Uri.encodeComponent(competition['id']!)}',
                                   ),
                                 );
                               },
