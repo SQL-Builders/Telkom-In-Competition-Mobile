@@ -256,6 +256,27 @@ class AppStrings {
     'level.regional': 'Regional',
     'level.national': 'National',
     'level.international': 'International',
+
+    // OTP Verification & Complete Profile Onboarding
+    'otp.title': 'Verify Your Email',
+    'otp.subtitle': 'Enter the 6-digit verification code sent to',
+    'otp.code_label': '6-Digit Verification Code',
+    'otp.verify_btn': 'Verify & Continue',
+    'otp.resend_btn': 'Resend Code',
+    'otp.resend_wait': 'Resend code in',
+    'otp.back_login': 'Back to Sign In',
+    'onboard.title': 'Complete Your Profile',
+    'onboard.subtitle':
+        'Help us personalize competition recommendations and make your Team Finder profile stand out.',
+    'onboard.campus': 'Campus Branch',
+    'onboard.major': 'Study Program / Major',
+    'onboard.major_hint': 'e.g. Informatics / Software Engineering',
+    'onboard.bio': 'Short Bio (optional)',
+    'onboard.bio_hint': 'Tell teammates about your experience or goals...',
+    'onboard.interests': 'Competition Interests',
+    'onboard.skills': 'Your Skills',
+    'onboard.save_btn': 'Save & Start Exploring',
+    'onboard.skip_btn': 'Skip for now',
   };
 
   static const Map<String, String> _id = {
@@ -464,5 +485,26 @@ class AppStrings {
     'level.regional': 'Regional',
     'level.national': 'Nasional',
     'level.international': 'Internasional',
+
+    // OTP Verification & Complete Profile Onboarding
+    'otp.title': 'Verifikasi Email Kamu',
+    'otp.subtitle': 'Masukkan 6 digit kode OTP yang telah dikirim ke',
+    'otp.code_label': 'Kode Verifikasi 6 Digit',
+    'otp.verify_btn': 'Verifikasi & Lanjutkan',
+    'otp.resend_btn': 'Kirim Ulang Kode',
+    'otp.resend_wait': 'Kirim ulang dalam',
+    'otp.back_login': 'Kembali ke Masuk',
+    'onboard.title': 'Lengkapi Profilmu',
+    'onboard.subtitle':
+        'Bantu kami menyesuaikan rekomendasi lomba dan membuat profilmu di Cari Tim lebih meyakinkan.',
+    'onboard.campus': 'Cabang Kampus',
+    'onboard.major': 'Program Studi / Jurusan',
+    'onboard.major_hint': 'mis. Informatika / Rekayasa Perangkat Lunak',
+    'onboard.bio': 'Bio Singkat (opsional)',
+    'onboard.bio_hint': 'Ceritakan pengalaman lomba atau keahlian utamamu...',
+    'onboard.interests': 'Minat Kompetisi',
+    'onboard.skills': 'Keahlianmu',
+    'onboard.save_btn': 'Simpan & Mulai Jelajah',
+    'onboard.skip_btn': 'Lewati dulu',
   };
 }

@@ -1,7 +1,9 @@
 import 'package:app/core/services/auth_session_service.dart';
+import 'package:app/features/auth/presentation/screen/complete_profile_screen.dart';
 import 'package:app/features/auth/presentation/screen/login_screen.dart';
 import 'package:app/features/auth/presentation/screen/register_screen.dart';
 import 'package:app/features/auth/presentation/screen/reset_password_screen.dart';
+import 'package:app/features/auth/presentation/screen/verify_otp_screen.dart';
 import 'package:app/features/bookmarks/presentation/screen/bookmarks_screen.dart';
 import 'package:app/features/calender/presentation/screen/calender_screen.dart';
 import 'package:app/features/explore/presentation/screen/explore_screen.dart';
@@ -42,14 +44,22 @@ final appRouter = GoRouter(
     final isPublicRoute = location == '/onboarding' ||
         location == '/login' ||
         location == '/register' ||
+        location == '/verify-otp' ||
         location == '/reset-password';
 
     final loggedIn = AuthSessionService.instance.hasActiveSession;
+    final needsProfileOnboarding = loggedIn &&
+        !(AuthSessionService.instance.currentSession?.profileCompleted ?? true);
 
     if (!loggedIn && !isPublicRoute) {
       return '/login';
     }
-    if (loggedIn && isPublicRoute) {
+    if (needsProfileOnboarding && location != '/complete-profile') {
+      return '/complete-profile';
+    }
+    if (loggedIn &&
+        !needsProfileOnboarding &&
+        (isPublicRoute || location == '/complete-profile')) {
       return '/home';
     }
     return null;
@@ -59,6 +69,23 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/register',
       builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/verify-otp',
+      builder: (context, state) {
+        final extra = state.extra;
+        final map = extra is Map<String, dynamic> ? extra : const <String, dynamic>{};
+        return VerifyOtpScreen(
+          email: (map['email'] as String?) ??
+              state.uri.queryParameters['email'] ??
+              '',
+          devOtp: map['devOtp'] as String?,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/complete-profile',
+      builder: (context, state) => const CompleteProfileScreen(),
     ),
     GoRoute(
       path: '/reset-password',

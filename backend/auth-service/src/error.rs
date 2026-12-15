@@ -9,7 +9,9 @@ use serde::Serialize;
 pub enum AppError {
     BadRequest(&'static str),
     Unauthorized(&'static str),
+    Forbidden(&'static str),
     Conflict(&'static str),
+    TooManyRequests(&'static str),
     Internal(String),
 }
 
@@ -23,7 +25,9 @@ impl IntoResponse for AppError {
         match self {
             AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, Json(ErrorBody { error: msg })).into_response(),
             AppError::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, Json(ErrorBody { error: msg })).into_response(),
+            AppError::Forbidden(msg) => (StatusCode::FORBIDDEN, Json(ErrorBody { error: msg })).into_response(),
             AppError::Conflict(msg) => (StatusCode::CONFLICT, Json(ErrorBody { error: msg })).into_response(),
+            AppError::TooManyRequests(msg) => (StatusCode::TOO_MANY_REQUESTS, Json(ErrorBody { error: msg })).into_response(),
             AppError::Internal(detail) => {
                 tracing::error!(error = %detail, "internal server error");
                 (

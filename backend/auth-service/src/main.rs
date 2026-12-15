@@ -39,6 +39,8 @@ async fn main() {
     let app = Router::new()
         .route("/auth/health", get(auth::health))
         .route("/auth/register", post(auth::register))
+        .route("/auth/verify-otp", post(auth::verify_otp))
+        .route("/auth/resend-otp", post(auth::resend_otp))
         .route("/auth/login", post(auth::login))
         .route("/auth/refresh", post(auth::refresh))
         .route("/auth/logout", post(auth::logout))

@@ -37,13 +37,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     setState(() => _loading = true);
     try {
-      await AuthSessionService.instance.register(
+      final challenge = await AuthSessionService.instance.register(
         email: _email.text.trim(),
         password: _password.text,
         fullName: _name.text.trim(),
       );
       if (!mounted) return;
-      context.go('/home');
+      context.go(
+        '/verify-otp',
+        extra: {'email': challenge.email, 'devOtp': challenge.devOtp},
+      );
     } on ApiException catch (e) {
       if (mounted) _message(e.message);
     } catch (_) {

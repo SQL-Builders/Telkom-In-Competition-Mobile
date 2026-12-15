@@ -234,6 +234,53 @@ class ProfileController extends Notifier<UserProfileData> {
       skills: cleanSkills,
     );
   }
+
+  Future<void> completeOnboardingProfile({
+    required String university,
+    required String major,
+    required String bio,
+    required List<String> interests,
+    required List<String> skills,
+  }) async {
+    final trimmedUni = university.trim().isEmpty
+        ? UserProfileData.defaultUniversity
+        : university.trim();
+    final trimmedMajor = major.trim();
+    final trimmedBio = bio.trim();
+    final cleanInterests = List<String>.unmodifiable(interests.take(20));
+    final cleanSkills = List<String>.unmodifiable(skills.take(30));
+
+    final userId = AuthSessionService.instance.currentUserId;
+    if (AuthSessionService.instance.hasActiveSession && userId != null) {
+      final response = await AuthSessionService.instance.authorizedRequest(
+        method: 'PATCH',
+        uri: ApiConfig.restUri('/profiles', {'user_id': 'eq.$userId'}),
+        body: {
+          'university': trimmedUni,
+          'major': trimmedMajor,
+          'bio': trimmedBio,
+          'interests': cleanInterests,
+          'skills': cleanSkills,
+          'profile_completed': true,
+        },
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'Failed to save profile.',
+          statusCode: response.statusCode,
+        );
+      }
+    }
+
+    state = state.copyWith(
+      university: trimmedUni,
+      major: trimmedMajor.isEmpty ? state.major : trimmedMajor,
+      bio: trimmedBio,
+      interests: cleanInterests.isEmpty ? state.interests : cleanInterests,
+      skills: cleanSkills.isEmpty ? state.skills : cleanSkills,
+    );
+    await AuthSessionService.instance.markProfileCompleted();
+  }
 }
 
 final profileProvider = NotifierProvider<ProfileController, UserProfileData>(

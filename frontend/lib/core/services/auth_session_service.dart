@@ -18,6 +18,29 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class OtpChallengeResult {
+  const OtpChallengeResult({
+    required this.email,
+    required this.message,
+    required this.expiresInSeconds,
+    this.devOtp,
+  });
+
+  final String email;
+  final String message;
+  final int expiresInSeconds;
+  final String? devOtp;
+
+  factory OtpChallengeResult.fromJson(Map<String, dynamic> map) {
+    return OtpChallengeResult(
+      email: (map['email'] as String?) ?? '',
+      message: (map['message'] as String?) ?? 'Verification code sent.',
+      expiresInSeconds: (map['expires_in_seconds'] as num?)?.toInt() ?? 600,
+      devOtp: map['dev_otp'] as String?,
+    );
+  }
+}
+
 class AuthSession {
   const AuthSession({
     required this.accessToken,
@@ -26,6 +49,7 @@ class AuthSession {
     required this.email,
     required this.fullName,
     this.refreshToken,
+    this.profileCompleted = true,
   });
 
   final String accessToken;
@@ -34,11 +58,24 @@ class AuthSession {
   final String userId;
   final String email;
   final String fullName;
+  final bool profileCompleted;
 
   bool get isExpired =>
       DateTime.now().millisecondsSinceEpoch >= (expiresAt * 1000) - 5000;
 
   bool get rememberMe => refreshToken != null && refreshToken!.isNotEmpty;
+
+  AuthSession copyWith({bool? profileCompleted}) {
+    return AuthSession(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresAt: expiresAt,
+      userId: userId,
+      email: email,
+      fullName: fullName,
+      profileCompleted: profileCompleted ?? this.profileCompleted,
+    );
+  }
 
   factory AuthSession.fromAuthResponse(Map<String, dynamic> map) {
     final user = map['user'] as Map<String, dynamic>;
@@ -49,6 +86,7 @@ class AuthSession {
       userId: user['id'] as String,
       email: user['email'] as String,
       fullName: (user['full_name'] as String?) ?? '',
+      profileCompleted: (user['profile_completed'] as bool?) ?? true,
     );
   }
 
@@ -60,6 +98,7 @@ class AuthSession {
       userId: map['user_id'] as String,
       email: map['email'] as String,
       fullName: (map['full_name'] as String?) ?? '',
+      profileCompleted: (map['profile_completed'] as bool?) ?? true,
     );
   }
 
@@ -70,6 +109,7 @@ class AuthSession {
     'user_id': userId,
     'email': email,
     'full_name': fullName,
+    'profile_completed': profileCompleted,
   };
 }
 
@@ -141,7 +181,7 @@ class AuthSessionService {
     authStateListenable.value++;
   }
 
-  Future<AuthSession> register({
+  Future<OtpChallengeResult> register({
     required String email,
     required String password,
     required String fullName,
@@ -150,9 +190,34 @@ class AuthSessionService {
       ApiConfig.authUri('/register'),
       {'email': email.trim(), 'password': password, 'full_name': fullName.trim()},
     );
+    return OtpChallengeResult.fromJson(data);
+  }
+
+  Future<AuthSession> verifyOtp({
+    required String email,
+    required String code,
+  }) async {
+    final data = await _postJson(
+      ApiConfig.authUri('/verify-otp'),
+      {'email': email.trim(), 'code': code.trim()},
+    );
     final session = AuthSession.fromAuthResponse(data);
     await _setSession(session);
     return session;
+  }
+
+  Future<OtpChallengeResult> resendOtp({required String email}) async {
+    final data = await _postJson(
+      ApiConfig.authUri('/resend-otp'),
+      {'email': email.trim()},
+    );
+    return OtpChallengeResult.fromJson(data);
+  }
+
+  Future<void> markProfileCompleted() async {
+    final current = _session;
+    if (current == null || current.profileCompleted) return;
+    await _setSession(current.copyWith(profileCompleted: true));
   }
 
   Future<AuthSession> login({

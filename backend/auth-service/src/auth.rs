@@ -7,7 +7,13 @@ use axum::{
     http::{header::AUTHORIZATION, HeaderMap, StatusCode},
     Json,
 };
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
+use lettre::{
+    message::header::ContentType,
+    transport::smtp::authentication::Credentials,
+    AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
+};
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -70,12 +76,34 @@ pub struct ResetPasswordRequest {
     pub new_password: String,
 }
 
+#[derive(Deserialize)]
+pub struct VerifyOtpRequest {
+    pub email: String,
+    pub code: String,
+}
+
+#[derive(Deserialize)]
+pub struct ResendOtpRequest {
+    pub email: String,
+}
+
 #[derive(Serialize)]
 pub struct UserSummary {
     pub id: Uuid,
     pub email: String,
     pub full_name: String,
     pub role: String,
+    pub profile_completed: bool,
+}
+
+#[derive(Serialize)]
+pub struct RegisterResponse {
+    pub requires_verification: bool,
+    pub email: String,
+    pub message: &'static str,
+    pub expires_in_seconds: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dev_otp: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -103,7 +131,7 @@ pub async fn health() -> Json<HealthResponse> {
 pub async fn register(
     State(state): State<AppState>,
     Json(req): Json<RegisterRequest>,
-) -> Result<(StatusCode, Json<AuthResponse>), AppError> {
+) -> Result<(StatusCode, Json<RegisterResponse>), AppError> {
     let email = normalize_email(&req.email)?;
     validate_password(&req.password)?;
     let full_name = req.full_name.trim();
@@ -114,40 +142,165 @@ pub async fn register(
     let password_hash = hash_password(&req.password)?;
     let mut tx = state.pool.begin().await?;
 
-    let insert_user = sqlx::query(
-        "INSERT INTO auth.users (email, password_hash) VALUES ($1, $2) RETURNING id",
+    let existing = sqlx::query(
+        "SELECT id, email_verified_at FROM auth.users WHERE email = $1",
     )
     .bind(&email)
-    .bind(&password_hash)
-    .fetch_one(&mut *tx)
-    .await;
+    .fetch_optional(&mut *tx)
+    .await?;
 
-    let user_id: Uuid = match insert_user {
-        Ok(row) => row.try_get("id")?,
-        Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
-            return Err(AppError::Conflict("Unable to create account with provided credentials"));
+    let user_id: Uuid = if let Some(row) = existing {
+        let verified_at: Option<DateTime<Utc>> = row.try_get("email_verified_at")?;
+        if verified_at.is_some() {
+            return Err(AppError::Conflict(
+                "Unable to create account with provided credentials",
+            ));
         }
-        Err(e) => return Err(AppError::from(e)),
-    };
+        let existing_id: Uuid = row.try_get("id")?;
+        sqlx::query("UPDATE auth.users SET password_hash = $1, updated_at = now() WHERE id = $2")
+            .bind(&password_hash)
+            .bind(existing_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE public.profiles SET full_name = $1, updated_at = now() WHERE user_id = $2")
+            .bind(full_name)
+            .bind(existing_id)
+            .execute(&mut *tx)
+            .await?;
+        existing_id
+    } else {
+        let row = sqlx::query(
+            "INSERT INTO auth.users (email, password_hash, email_verified_at) \
+             VALUES ($1, $2, NULL) RETURNING id",
+        )
+        .bind(&email)
+        .bind(&password_hash)
+        .fetch_one(&mut *tx)
+        .await?;
+        let new_id: Uuid = row.try_get("id")?;
 
-    sqlx::query("INSERT INTO public.profiles (user_id, email, full_name) VALUES ($1, $2, $3)")
-        .bind(user_id)
+        sqlx::query(
+            "INSERT INTO public.profiles (user_id, email, full_name, profile_completed) \
+             VALUES ($1, $2, $3, false)",
+        )
+        .bind(new_id)
         .bind(&email)
         .bind(full_name)
         .execute(&mut *tx)
         .await?;
 
-    sqlx::query("INSERT INTO public.notification_preferences (user_id) VALUES ($1)")
-        .bind(user_id)
+        sqlx::query("INSERT INTO public.notification_preferences (user_id) VALUES ($1)")
+            .bind(new_id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query(
+            "INSERT INTO public.notifications (user_id, type, title, message) VALUES ($1, 'update', $2, $3)",
+        )
+        .bind(new_id)
+        .bind("Welcome to Telkom-In-Competition")
+        .bind("Your account is ready. Explore upcoming competitions and set deadline reminders.")
+        .execute(&mut *tx)
+        .await?;
+
+        new_id
+    };
+
+    let otp_code = issue_email_otp(&mut tx, user_id, state.config.otp_ttl_minutes).await?;
+    tx.commit().await?;
+
+    let dev_otp = deliver_otp_email(&state.config, &email, full_name, &otp_code).await?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(RegisterResponse {
+            requires_verification: true,
+            email,
+            message: "Verification code sent to your email.",
+            expires_in_seconds: state.config.otp_ttl_minutes * 60,
+            dev_otp,
+        }),
+    ))
+}
+
+pub async fn verify_otp(
+    State(state): State<AppState>,
+    Json(req): Json<VerifyOtpRequest>,
+) -> Result<Json<AuthResponse>, AppError> {
+    let email = normalize_email(&req.email)?;
+    let code = req.code.trim();
+    if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
+        return Err(AppError::BadRequest("Enter a valid 6-digit verification code"));
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let user_row = sqlx::query(
+        "SELECT u.id, u.role, p.full_name, p.profile_completed \
+         FROM auth.users u \
+         JOIN public.profiles p ON p.user_id = u.id \
+         WHERE u.email = $1",
+    )
+    .bind(&email)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(user_row) = user_row else {
+        return Err(AppError::BadRequest("Invalid or expired verification code"));
+    };
+
+    let user_id: Uuid = user_row.try_get("id")?;
+    let role: String = user_row.try_get("role")?;
+    let full_name: String = user_row.try_get("full_name")?;
+    let profile_completed: bool = user_row.try_get("profile_completed")?;
+
+    let otp_row = sqlx::query(
+        "SELECT id, code_hash, attempts, expires_at \
+         FROM auth.email_otps \
+         WHERE user_id = $1 AND used_at IS NULL \
+         ORDER BY created_at DESC \
+         LIMIT 1",
+    )
+    .bind(user_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(otp_row) = otp_row else {
+        return Err(AppError::BadRequest("Invalid or expired verification code"));
+    };
+
+    let otp_id: Uuid = otp_row.try_get("id")?;
+    let stored_hash: String = otp_row.try_get("code_hash")?;
+    let attempts: i32 = otp_row.try_get("attempts")?;
+    let expires_at: DateTime<Utc> = otp_row.try_get("expires_at")?;
+
+    if expires_at <= Utc::now() {
+        return Err(AppError::BadRequest("Verification code has expired. Please resend."));
+    }
+    if attempts >= 5 {
+        return Err(AppError::TooManyRequests(
+            "Too many wrong attempts. Please request a new code.",
+        ));
+    }
+
+    let provided_hash = hash_token(&format!("{user_id}:{code}"));
+    if provided_hash != stored_hash {
+        sqlx::query("UPDATE auth.email_otps SET attempts = attempts + 1 WHERE id = $1")
+            .bind(otp_id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        return Err(AppError::BadRequest("Invalid verification code"));
+    }
+
+    sqlx::query("UPDATE auth.email_otps SET used_at = now() WHERE id = $1")
+        .bind(otp_id)
         .execute(&mut *tx)
         .await?;
 
     sqlx::query(
-        "INSERT INTO public.notifications (user_id, type, title, message) VALUES ($1, 'update', $2, $3)",
+        "UPDATE auth.users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now() WHERE id = $1",
     )
     .bind(user_id)
-    .bind("Welcome to Telkom-In-Competition")
-    .bind("Your account is ready. Explore upcoming competitions and set deadline reminders.")
     .execute(&mut *tx)
     .await?;
 
@@ -166,27 +319,92 @@ pub async fn register(
 
     tx.commit().await?;
 
-    let (access_token, expires_at) = issue_access_token(
+    let (access_token, token_exp) = issue_access_token(
         user_id,
-        "authenticated",
+        &role,
         &state.config.jwt_secret,
         state.config.access_token_ttl_seconds,
     )?;
 
-    Ok((
-        StatusCode::CREATED,
-        Json(AuthResponse {
-            access_token,
-            refresh_token: Some(raw_refresh),
-            expires_at,
-            user: UserSummary {
-                id: user_id,
-                email,
-                full_name: full_name.to_string(),
-                role: "authenticated".to_string(),
-            },
-        }),
-    ))
+    Ok(Json(AuthResponse {
+        access_token,
+        refresh_token: Some(raw_refresh),
+        expires_at: token_exp,
+        user: UserSummary {
+            id: user_id,
+            email,
+            full_name,
+            role,
+            profile_completed,
+        },
+    }))
+}
+
+pub async fn resend_otp(
+    State(state): State<AppState>,
+    Json(req): Json<ResendOtpRequest>,
+) -> Result<Json<RegisterResponse>, AppError> {
+    let email = normalize_email(&req.email)?;
+    let mut tx = state.pool.begin().await?;
+
+    let row = sqlx::query(
+        "SELECT u.id, u.email_verified_at, p.full_name \
+         FROM auth.users u \
+         JOIN public.profiles p ON p.user_id = u.id \
+         WHERE u.email = $1",
+    )
+    .bind(&email)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(row) = row else {
+        return Ok(Json(RegisterResponse {
+            requires_verification: true,
+            email,
+            message: "If the account exists and is unverified, a new code has been sent.",
+            expires_in_seconds: state.config.otp_ttl_minutes * 60,
+            dev_otp: None,
+        }));
+    };
+
+    let user_id: Uuid = row.try_get("id")?;
+    let verified_at: Option<DateTime<Utc>> = row.try_get("email_verified_at")?;
+    let full_name: String = row.try_get("full_name")?;
+
+    if verified_at.is_some() {
+        return Err(AppError::BadRequest("Email is already verified. Please sign in."));
+    }
+
+    let recent = sqlx::query(
+        "SELECT created_at FROM auth.email_otps \
+         WHERE user_id = $1 \
+         ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(user_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if let Some(r) = recent {
+        let last_sent: DateTime<Utc> = r.try_get("created_at")?;
+        if Utc::now() - last_sent < Duration::seconds(60) {
+            return Err(AppError::TooManyRequests(
+                "Please wait 60 seconds before requesting another code.",
+            ));
+        }
+    }
+
+    let otp_code = issue_email_otp(&mut tx, user_id, state.config.otp_ttl_minutes).await?;
+    tx.commit().await?;
+
+    let dev_otp = deliver_otp_email(&state.config, &email, &full_name, &otp_code).await?;
+
+    Ok(Json(RegisterResponse {
+        requires_verification: true,
+        email,
+        message: "A new verification code has been sent.",
+        expires_in_seconds: state.config.otp_ttl_minutes * 60,
+        dev_otp,
+    }))
 }
 
 pub async fn login(
@@ -199,7 +417,8 @@ pub async fn login(
     }
 
     let row = sqlx::query(
-        "SELECT u.id, u.email, u.password_hash, u.role, p.full_name \
+        "SELECT u.id, u.email, u.password_hash, u.role, u.email_verified_at, \
+                p.full_name, p.profile_completed \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.email = $1",
@@ -215,9 +434,15 @@ pub async fn login(
     let user_id: Uuid = row.try_get("id")?;
     let stored_hash: String = row.try_get("password_hash")?;
     let role: String = row.try_get("role")?;
+    let verified_at: Option<DateTime<Utc>> = row.try_get("email_verified_at")?;
     let full_name: String = row.try_get("full_name")?;
+    let profile_completed: bool = row.try_get("profile_completed")?;
 
     verify_password(&req.password, &stored_hash)?;
+
+    if verified_at.is_none() && role == "authenticated" {
+        return Err(AppError::Forbidden("EMAIL_NOT_VERIFIED"));
+    }
 
     let refresh_token = if req.remember_me {
         let raw_refresh = generate_opaque_token();
@@ -254,6 +479,7 @@ pub async fn login(
             email,
             full_name,
             role,
+            profile_completed,
         },
     }))
 }
@@ -285,7 +511,7 @@ pub async fn refresh(
     let user_id: Uuid = row.try_get("user_id")?;
 
     let user_row = sqlx::query(
-        "SELECT u.email, u.role, p.full_name \
+        "SELECT u.email, u.role, p.full_name, p.profile_completed \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.id = $1",
@@ -297,6 +523,7 @@ pub async fn refresh(
     let email: String = user_row.try_get("email")?;
     let role: String = user_row.try_get("role")?;
     let full_name: String = user_row.try_get("full_name")?;
+    let profile_completed: bool = user_row.try_get("profile_completed")?;
 
     let new_refresh = generate_opaque_token();
     let new_hash = hash_token(&new_refresh);
@@ -329,6 +556,7 @@ pub async fn refresh(
             email,
             full_name,
             role,
+            profile_completed,
         },
     }))
 }
@@ -368,7 +596,7 @@ pub async fn me(
 ) -> Result<Json<UserSummary>, AppError> {
     let user_id = extract_bearer_user(&headers, &state.config.jwt_secret)?;
     let row = sqlx::query(
-        "SELECT u.id, u.email, u.role, p.full_name \
+        "SELECT u.id, u.email, u.role, p.full_name, p.profile_completed \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.id = $1",
@@ -386,6 +614,7 @@ pub async fn me(
         email: row.try_get("email")?,
         full_name: row.try_get("full_name")?,
         role: row.try_get("role")?,
+        profile_completed: row.try_get("profile_completed")?,
     }))
 }
 
@@ -507,7 +736,8 @@ pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<()
 
     let password_hash = hash_password(raw_password)?;
     let row = sqlx::query(
-        "INSERT INTO auth.users (email, password_hash, role) VALUES ($1, $2, 'admin') RETURNING id",
+        "INSERT INTO auth.users (email, password_hash, role, email_verified_at) \
+         VALUES ($1, $2, 'admin', now()) RETURNING id",
     )
     .bind(&email)
     .bind(&password_hash)
@@ -516,7 +746,8 @@ pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<()
     let user_id: Uuid = row.try_get("id")?;
 
     sqlx::query(
-        "INSERT INTO public.profiles (user_id, email, full_name, role) VALUES ($1, $2, $3, 'admin')",
+        "INSERT INTO public.profiles (user_id, email, full_name, role, profile_completed) \
+         VALUES ($1, $2, $3, 'admin', true)",
     )
         .bind(user_id)
         .bind(&email)
@@ -576,6 +807,7 @@ pub async fn create_reviewer(
                 email,
                 full_name,
                 role: "reviewer".to_string(),
+                profile_completed: true,
             }),
         ));
     }
@@ -594,7 +826,8 @@ pub async fn create_reviewer(
 
     let password_hash = hash_password(password)?;
     let row = sqlx::query(
-        "INSERT INTO auth.users (email, password_hash, role) VALUES ($1, $2, 'reviewer') RETURNING id",
+        "INSERT INTO auth.users (email, password_hash, role, email_verified_at) \
+         VALUES ($1, $2, 'reviewer', now()) RETURNING id",
     )
     .bind(&email)
     .bind(&password_hash)
@@ -603,7 +836,8 @@ pub async fn create_reviewer(
     let user_id: Uuid = row.try_get("id")?;
 
     sqlx::query(
-        "INSERT INTO public.profiles (user_id, email, full_name, role) VALUES ($1, $2, $3, 'reviewer')",
+        "INSERT INTO public.profiles (user_id, email, full_name, role, profile_completed) \
+         VALUES ($1, $2, $3, 'reviewer', true)",
     )
     .bind(user_id)
     .bind(&email)
@@ -624,6 +858,7 @@ pub async fn create_reviewer(
             email,
             full_name: full_name.to_string(),
             role: "reviewer".to_string(),
+            profile_completed: true,
         }),
     ))
 }
@@ -723,6 +958,85 @@ fn hash_password(password: &str) -> Result<String, AppError> {
         .hash_password(password.as_bytes(), &salt)
         .map(|h| h.to_string())
         .map_err(|e| AppError::Internal(format!("password hash failed: {e}")))
+}
+
+async fn issue_email_otp(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: Uuid,
+    ttl_minutes: i64,
+) -> Result<String, AppError> {
+    sqlx::query("UPDATE auth.email_otps SET used_at = now() WHERE user_id = $1 AND used_at IS NULL")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await?;
+
+    let code = format!("{:06}", OsRng.gen_range(100_000..=999_999));
+    let code_hash = hash_token(&format!("{user_id}:{code}"));
+    let expires_at = Utc::now() + Duration::minutes(ttl_minutes);
+
+    sqlx::query(
+        "INSERT INTO auth.email_otps (user_id, code_hash, expires_at) VALUES ($1, $2, $3)",
+    )
+    .bind(user_id)
+    .bind(&code_hash)
+    .bind(expires_at)
+    .execute(&mut **tx)
+    .await?;
+
+    Ok(code)
+}
+
+async fn deliver_otp_email(
+    config: &Config,
+    to_email: &str,
+    full_name: &str,
+    otp_code: &str,
+) -> Result<Option<String>, AppError> {
+    if let Some(host) = config.smtp_host.as_deref() {
+        let email = Message::builder()
+            .from(
+                config
+                    .smtp_from
+                    .parse()
+                    .map_err(|e| AppError::Internal(format!("invalid SMTP_FROM: {e}")))?,
+            )
+            .to(to_email
+                .parse()
+                .map_err(|_| AppError::BadRequest("Invalid recipient email"))?)
+            .subject("Kode Verifikasi Akun Telkom-In-Competition")
+            .header(ContentType::TEXT_PLAIN)
+            .body(format!(
+                "Halo {full_name},\n\nKode OTP verifikasi akun Telkom-In-Competition kamu adalah:\n\n{otp_code}\n\nKode ini berlaku selama {} menit. Jangan bagikan kode ini kepada siapa pun.",
+                config.otp_ttl_minutes
+            ))
+            .map_err(|e| AppError::Internal(format!("email build failed: {e}")))?;
+
+        let mut builder = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
+            .map_err(|e| AppError::Internal(format!("smtp relay error: {e}")))?
+            .port(config.smtp_port);
+
+        if let (Some(user), Some(pass)) =
+            (config.smtp_username.as_deref(), config.smtp_password.as_deref())
+        {
+            builder = builder.credentials(Credentials::new(user.to_string(), pass.to_string()));
+        }
+
+        let mailer = builder.build();
+        mailer
+            .send(email)
+            .await
+            .map_err(|e| AppError::Internal(format!("smtp send failed: {e}")))?;
+
+        tracing::info!("verification OTP email delivered via SMTP");
+        return Ok(None);
+    }
+
+    tracing::info!("SMTP_HOST not configured; OTP issued in local development mode");
+    if config.otp_dev_expose {
+        Ok(Some(otp_code.to_string()))
+    } else {
+        Ok(None)
+    }
 }
 
 fn verify_password(password: &str, hash: &str) -> Result<(), AppError> {

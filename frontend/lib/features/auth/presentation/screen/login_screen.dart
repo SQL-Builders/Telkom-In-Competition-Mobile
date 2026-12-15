@@ -28,14 +28,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     setState(() => _loading = true);
     try {
-      await AuthSessionService.instance.login(
+      final session = await AuthSessionService.instance.login(
         email: _email.text.trim(),
         password: _password.text,
         rememberMe: _remember,
       );
-      if (mounted) context.go('/home');
+      if (!mounted) return;
+      if (!session.profileCompleted) {
+        context.go('/complete-profile');
+      } else {
+        context.go('/home');
+      }
     } on ApiException catch (e) {
-      if (mounted) _message(e.message);
+      if (!mounted) return;
+      if (e.statusCode == 403 && e.message == 'EMAIL_NOT_VERIFIED') {
+        final email = _email.text.trim();
+        try {
+          final res = await AuthSessionService.instance.resendOtp(email: email);
+          if (!mounted) return;
+          context.go(
+            '/verify-otp',
+            extra: {'email': email, 'devOtp': res.devOtp},
+          );
+        } catch (_) {
+          if (!mounted) return;
+          context.go('/verify-otp', extra: {'email': email});
+        }
+        return;
+      }
+      _message(e.message);
     } catch (_) {
       if (mounted) _message('Failed to sign in. Please try again.');
     } finally {
