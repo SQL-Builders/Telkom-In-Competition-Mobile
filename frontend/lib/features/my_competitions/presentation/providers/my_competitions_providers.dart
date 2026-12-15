@@ -9,6 +9,7 @@ import '../../data/mock_my_competitions_repository.dart';
 import '../../data/my_competitions_repository.dart';
 import '../../data/postgrest_my_competitions_repository.dart';
 import '../../domain/competition_participation.dart';
+import '../../domain/competition_submission.dart';
 
 /// Provides the [MyCompetitionsRepository] used by the feature.
 ///
@@ -32,6 +33,18 @@ final myCompetitionsControllerProvider =
       MyCompetitionsController,
       List<CompetitionParticipation>
     >(MyCompetitionsController.new);
+
+/// Loads the signed-in student's own submission for [competitionId], if any.
+final mySubmissionForCompetitionProvider =
+    FutureProvider.autoDispose.family<CompetitionSubmission?, String>((
+      ref,
+      competitionId,
+    ) async {
+      ref.watch(authRevisionProvider);
+      final repo = ref.watch(myCompetitionsRepositoryProvider);
+      if (repo is! PostgrestMyCompetitionsRepository) return null;
+      return repo.fetchMySubmission(competitionId);
+    });
 
 /// Currently selected status tab on the My Competitions screen.
 final selectedStatusTabProvider = StateProvider<ParticipationStatus>(
@@ -139,6 +152,31 @@ class MyCompetitionsController
     } else {
       await updateStatus(existing.first.id, ParticipationStatus.registered);
     }
+    ref.invalidate(
+      mySubmissionForCompetitionProvider(participation.competitionId),
+    );
+  }
+
+  /// Revises an existing submission marked as `revision` and resets it to `pending`.
+  Future<void> reviseSubmission({
+    required String competitionId,
+    required String submissionId,
+    required String teamName,
+    required String title,
+    String? proposalUrl,
+    String stage = 'University',
+  }) async {
+    final repo = ref.read(myCompetitionsRepositoryProvider);
+    if (repo is PostgrestMyCompetitionsRepository) {
+      await repo.reviseSubmission(
+        submissionId: submissionId,
+        teamName: teamName,
+        title: title,
+        proposalUrl: proposalUrl,
+        stage: stage,
+      );
+    }
+    ref.invalidate(mySubmissionForCompetitionProvider(competitionId));
   }
 
   /// Participation ids with an in-flight bookmark toggle; used to ignore

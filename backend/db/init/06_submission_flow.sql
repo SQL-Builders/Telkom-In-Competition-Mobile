@@ -15,10 +15,11 @@ SET search_path = public
 AS $$
 DECLARE
   v_caller uuid := public.current_user_id();
+  v_role text := coalesce(current_setting('request.jwt.claims', true)::jsonb ->> 'role', '');
   v_name text;
   v_email text;
 BEGIN
-  IF v_caller IS NOT NULL AND current_user = 'authenticated' THEN
+  IF v_caller IS NOT NULL AND v_role = 'authenticated' THEN
     NEW.user_id := v_caller;
     NEW.status := 'pending';
     NEW.score := NULL;

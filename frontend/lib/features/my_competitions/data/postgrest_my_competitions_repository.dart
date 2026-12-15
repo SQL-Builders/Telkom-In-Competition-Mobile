@@ -4,6 +4,7 @@ import 'package:app/core/config/api_config.dart';
 import 'package:app/core/services/auth_session_service.dart';
 
 import '../domain/competition_participation.dart';
+import '../domain/competition_submission.dart';
 import '../domain/competition_timeline_item.dart';
 import 'my_competitions_repository.dart';
 
@@ -153,6 +154,66 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
       response.statusCode,
       response.body,
       'Failed to submit competition registration.',
+    );
+  }
+
+  Future<CompetitionSubmission?> fetchMySubmission(String competitionId) async {
+    if (!_auth.isInitialized || !_auth.hasActiveSession) return null;
+
+    final response = await _auth.authorizedRequest(
+      method: 'GET',
+      uri: ApiConfig.restUri('/submissions', {
+        'competition_id': 'eq.$competitionId',
+        'select': '*',
+        'limit': '1',
+      }),
+    );
+    _ensureSuccess(
+      response.statusCode,
+      response.body,
+      'Failed to load submission status.',
+    );
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is List &&
+        decoded.isNotEmpty &&
+        decoded.first is Map<String, dynamic>) {
+      return CompetitionSubmission.fromMap(
+        decoded.first as Map<String, dynamic>,
+      );
+    }
+    return null;
+  }
+
+  Future<void> reviseSubmission({
+    required String submissionId,
+    required String teamName,
+    required String title,
+    String? proposalUrl,
+    String stage = 'University',
+  }) async {
+    if (!_auth.isInitialized || !_auth.hasActiveSession) {
+      throw Exception('Please sign in to revise your submission.');
+    }
+
+    final cleanUrl = proposalUrl?.trim();
+    final response = await _auth.authorizedRequest(
+      method: 'PATCH',
+      uri: ApiConfig.restUri('/submissions', {'id': 'eq.$submissionId'}),
+      headers: const {'Prefer': 'return=representation'},
+      body: {
+        'team_name': teamName.trim(),
+        'title': title.trim(),
+        'proposal_url': (cleanUrl != null && cleanUrl.isNotEmpty)
+            ? cleanUrl
+            : null,
+        'stage': stage,
+      },
+    );
+    _ensureSuccess(
+      response.statusCode,
+      response.body,
+      'Failed to submit revision.',
     );
   }
 

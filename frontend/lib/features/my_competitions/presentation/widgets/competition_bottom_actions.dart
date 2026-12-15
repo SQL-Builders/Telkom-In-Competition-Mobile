@@ -18,6 +18,8 @@ class CompetitionBottomActions extends StatelessWidget {
     required this.onManageStatus,
     this.onRegister,
     this.manageLabel = 'Manage Status',
+    this.registerLabel,
+    this.registerColor,
   });
 
   /// Organizer-provided registration status shown on the right button.
@@ -26,15 +28,24 @@ class CompetitionBottomActions extends StatelessWidget {
   /// Called when Manage Status / Track Competition is tapped; always enabled.
   final VoidCallback onManageStatus;
 
-  /// Called when Registration Open is tapped.
+  /// Called when the right registration/revision button is tapped.
   final VoidCallback? onRegister;
 
   /// Label of the left action button.
   final String manageLabel;
 
+  /// Optional custom label for the right button (e.g. Submitted, Revise Submission).
+  final String? registerLabel;
+
+  /// Optional custom background color for the right button.
+  final Color? registerColor;
+
   @override
   Widget build(BuildContext context) {
     final isOpen = registrationStatus == RegistrationStatus.open;
+    final buttonColor = registerColor ?? AppColors.primary;
+    final label =
+        registerLabel ?? (isOpen ? 'Registration Open' : 'Registration Closed');
     return SafeArea(
       top: false,
       child: Container(
@@ -66,11 +77,11 @@ class CompetitionBottomActions extends StatelessWidget {
             Expanded(
               flex: 3,
               child: FilledButton(
-                onPressed: isOpen ? onRegister : null,
+                onPressed: onRegister,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: buttonColor,
                   foregroundColor: AppColors.textOnPrimary,
-                  disabledBackgroundColor: AppColors.primary,
+                  disabledBackgroundColor: buttonColor,
                   disabledForegroundColor: AppColors.textOnPrimary,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -81,9 +92,7 @@ class CompetitionBottomActions extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(
-                  isOpen ? 'Registration Open' : 'Registration Closed',
-                ),
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
           ],
