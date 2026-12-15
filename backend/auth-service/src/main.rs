@@ -4,7 +4,7 @@ mod error;
 mod jwt;
 
 use axum::{
-    routing::{get, post},
+    routing::{delete, get, post},
     Router,
 };
 use sqlx::postgres::PgPoolOptions;
@@ -45,6 +45,8 @@ async fn main() {
         .route("/auth/me", get(auth::me))
         .route("/auth/forgot-password", post(auth::forgot_password))
         .route("/auth/reset-password", post(auth::reset_password))
+        .route("/auth/admin/reviewers", post(auth::create_reviewer))
+        .route("/auth/admin/reviewers/{id}", delete(auth::demote_reviewer))
         .with_state(state);
 
     let listener = TcpListener::bind(&config.bind_addr)

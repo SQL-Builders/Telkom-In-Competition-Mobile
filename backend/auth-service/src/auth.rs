@@ -3,7 +3,7 @@ use argon2::{
     Argon2,
 };
 use axum::{
-    extract::State,
+    extract::{Path, State},
     http::{header::AUTHORIZATION, HeaderMap, StatusCode},
     Json,
 };
@@ -15,7 +15,10 @@ use uuid::Uuid;
 use crate::{
     config::Config,
     error::AppError,
-    jwt::{generate_opaque_token, hash_token, issue_access_token, verify_access_token},
+    jwt::{
+        generate_opaque_token, hash_token, issue_access_token, verify_access_token,
+        verify_access_token_claims,
+    },
 };
 
 #[derive(Clone)]
@@ -52,6 +55,13 @@ pub struct LogoutRequest {
 #[derive(Deserialize)]
 pub struct ForgotPasswordRequest {
     pub email: String,
+}
+
+#[derive(Deserialize)]
+pub struct CreateReviewerRequest {
+    pub email: String,
+    pub password: Option<String>,
+    pub full_name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -486,6 +496,10 @@ pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<()
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
+        sqlx::query("UPDATE public.profiles SET role = 'admin' WHERE user_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         tracing::info!(user_id = %user_id, "bootstrap admin role ensured");
         return Ok(());
@@ -501,7 +515,9 @@ pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<()
     .await?;
     let user_id: Uuid = row.try_get("id")?;
 
-    sqlx::query("INSERT INTO public.profiles (user_id, email, full_name) VALUES ($1, $2, $3)")
+    sqlx::query(
+        "INSERT INTO public.profiles (user_id, email, full_name, role) VALUES ($1, $2, $3, 'admin')",
+    )
         .bind(user_id)
         .bind(&email)
         .bind("Admin Telkom")
@@ -516,6 +532,153 @@ pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<()
     tx.commit().await?;
     tracing::info!(user_id = %user_id, "bootstrap admin account created");
     Ok(())
+}
+
+pub async fn create_reviewer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateReviewerRequest>,
+) -> Result<(StatusCode, Json<UserSummary>), AppError> {
+    require_admin(&headers, &state.config.jwt_secret)?;
+    let email = normalize_email(&req.email)?;
+
+    let mut tx = state.pool.begin().await?;
+    let existing = sqlx::query(
+        "SELECT u.id, u.role, p.full_name \
+         FROM auth.users u \
+         JOIN public.profiles p ON p.user_id = u.id \
+         WHERE u.email = $1",
+    )
+    .bind(&email)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if let Some(row) = existing {
+        let user_id: Uuid = row.try_get("id")?;
+        let current_role: String = row.try_get("role")?;
+        let full_name: String = row.try_get("full_name")?;
+        if current_role == "admin" {
+            return Err(AppError::BadRequest("Cannot change role of an admin account"));
+        }
+        sqlx::query("UPDATE auth.users SET role = 'reviewer', updated_at = now() WHERE id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE public.profiles SET role = 'reviewer' WHERE user_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        return Ok((
+            StatusCode::OK,
+            Json(UserSummary {
+                id: user_id,
+                email,
+                full_name,
+                role: "reviewer".to_string(),
+            }),
+        ));
+    }
+
+    let password = req
+        .password
+        .as_deref()
+        .ok_or(AppError::BadRequest("Password is required for a new reviewer account"))?;
+    validate_password(password)?;
+    let full_name = req
+        .full_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.chars().count() <= 100)
+        .ok_or(AppError::BadRequest("Full name must be 1 to 100 characters"))?;
+
+    let password_hash = hash_password(password)?;
+    let row = sqlx::query(
+        "INSERT INTO auth.users (email, password_hash, role) VALUES ($1, $2, 'reviewer') RETURNING id",
+    )
+    .bind(&email)
+    .bind(&password_hash)
+    .fetch_one(&mut *tx)
+    .await?;
+    let user_id: Uuid = row.try_get("id")?;
+
+    sqlx::query(
+        "INSERT INTO public.profiles (user_id, email, full_name, role) VALUES ($1, $2, $3, 'reviewer')",
+    )
+    .bind(user_id)
+    .bind(&email)
+    .bind(full_name)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query("INSERT INTO public.notification_preferences (user_id) VALUES ($1)")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(UserSummary {
+            id: user_id,
+            email,
+            full_name: full_name.to_string(),
+            role: "reviewer".to_string(),
+        }),
+    ))
+}
+
+pub async fn demote_reviewer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(target_id): Path<Uuid>,
+) -> Result<Json<MessageResponse>, AppError> {
+    require_admin(&headers, &state.config.jwt_secret)?;
+
+    let mut tx = state.pool.begin().await?;
+    let updated = sqlx::query(
+        "UPDATE auth.users SET role = 'authenticated', updated_at = now() \
+         WHERE id = $1 AND role = 'reviewer' RETURNING id",
+    )
+    .bind(target_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if updated.is_none() {
+        return Err(AppError::BadRequest("Reviewer account not found"));
+    }
+
+    sqlx::query("UPDATE public.profiles SET role = 'authenticated' WHERE user_id = $1")
+        .bind(target_id)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query(
+        "UPDATE auth.refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(target_id)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(MessageResponse {
+        message: "Reviewer role removed.",
+    }))
+}
+
+fn require_admin(headers: &HeaderMap, secret: &str) -> Result<Uuid, AppError> {
+    let header = headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .ok_or(AppError::Unauthorized("Missing authorization header"))?;
+    let token = header
+        .strip_prefix("Bearer ")
+        .ok_or(AppError::Unauthorized("Invalid authorization scheme"))?;
+    let claims = verify_access_token_claims(token, secret)?;
+    if claims.role != "admin" {
+        return Err(AppError::Unauthorized("Admin access required"));
+    }
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized("Invalid token subject"))
 }
 
 fn extract_bearer_user(headers: &HeaderMap, secret: &str) -> Result<Uuid, AppError> {

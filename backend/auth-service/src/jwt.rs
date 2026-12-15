@@ -41,7 +41,7 @@ pub fn issue_access_token(
     Ok((token, exp))
 }
 
-pub fn verify_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> {
+pub fn verify_access_token_claims(token: &str, secret: &str) -> Result<Claims, AppError> {
     let mut validation = Validation::new(Algorithm::HS256);
     validation.validate_exp = true;
 
@@ -52,11 +52,19 @@ pub fn verify_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> 
     )
     .map_err(|_| AppError::Unauthorized("Invalid or expired token"))?;
 
-    if data.claims.role != "authenticated" && data.claims.role != "admin" {
+    if data.claims.role != "authenticated"
+        && data.claims.role != "reviewer"
+        && data.claims.role != "admin"
+    {
         return Err(AppError::Unauthorized("Invalid token role"));
     }
 
-    Uuid::parse_str(&data.claims.sub).map_err(|_| AppError::Unauthorized("Invalid token subject"))
+    Ok(data.claims)
+}
+
+pub fn verify_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> {
+    let claims = verify_access_token_claims(token, secret)?;
+    Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized("Invalid token subject"))
 }
 
 pub fn generate_opaque_token() -> String {
