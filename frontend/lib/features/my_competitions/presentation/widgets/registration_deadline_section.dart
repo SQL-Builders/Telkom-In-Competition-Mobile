@@ -1,16 +1,12 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/presentation/utils/my_competitions_formatters.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Registration deadline and time-remaining cards of the Competition Detail
 /// screen (spec §6.6).
-///
-/// Both values derive from [deadline] at build time via the shared formatters:
-/// a missing deadline renders `Date TBD` / `No deadline provided` rather than
-/// a hardcoded string. The two cards sit side by side with equal heights, as
-/// in the DETAIL LOMBA reference, and their values wrap instead of being
-/// clipped on narrow screens.
-class RegistrationDeadlineSection extends StatelessWidget {
+class RegistrationDeadlineSection extends ConsumerWidget {
   const RegistrationDeadlineSection({super.key, this.deadline});
 
   /// Registration deadline; `null` renders the placeholder copy from the
@@ -18,13 +14,23 @@ class RegistrationDeadlineSection extends StatelessWidget {
   final DateTime? deadline;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
+    final rawRemaining = formatTimeRemaining(deadline, now: DateTime.now());
+    final localizedRemaining = lang == AppLanguage.id
+        ? rawRemaining
+            .replaceAll(' days left', ' hari lagi')
+            .replaceAll(' day left', ' hari lagi')
+            .replaceAll('Registration closed', 'Pendaftaran ditutup')
+            .replaceAll('No deadline provided', 'Belum ada tenggat')
+            .replaceAll('Ends today', 'Berakhir hari ini')
+        : rawRemaining;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Registration & deadline',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'cd.reg_deadline_section'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -38,7 +44,7 @@ class RegistrationDeadlineSection extends StatelessWidget {
               Expanded(
                 child: _DeadlineInfoCard(
                   icon: Icons.calendar_today_rounded,
-                  label: 'Registration deadline',
+                  label: AppStrings.t(lang, 'cd.reg_deadline'),
                   value: formatCompetitionDate(deadline),
                 ),
               ),
@@ -46,8 +52,8 @@ class RegistrationDeadlineSection extends StatelessWidget {
               Expanded(
                 child: _DeadlineInfoCard(
                   icon: Icons.schedule_rounded,
-                  label: 'Time remaining',
-                  value: formatTimeRemaining(deadline, now: DateTime.now()),
+                  label: AppStrings.t(lang, 'cd.time_remaining'),
+                  value: localizedRemaining,
                 ),
               ),
             ],

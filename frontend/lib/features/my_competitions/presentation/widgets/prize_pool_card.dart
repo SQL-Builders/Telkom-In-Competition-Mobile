@@ -1,14 +1,10 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Total prize pool card of the Competition Detail screen (spec §6.5).
-///
-/// Only values provided by the data are rendered; unannounced prize details
-/// fall back to explicit placeholder copy so no amount is ever invented. The
-/// card is highlighted with a thin pink accent border (spec §8). The layout
-/// matches the DETAIL LOMBA reference: icon box beside the red label and the
-/// value, with the description spanning the full card width underneath.
-class PrizePoolCard extends StatelessWidget {
+class PrizePoolCard extends ConsumerWidget {
   const PrizePoolCard({super.key, this.prizePool, this.prizeDescription});
 
   /// Total prize pool as provided; `null` shows the placeholder copy.
@@ -18,7 +14,8 @@ class PrizePoolCard extends StatelessWidget {
   final String? prizeDescription;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -50,9 +47,9 @@ class PrizePoolCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Total Prize Pool',
-                      style: TextStyle(
+                    Text(
+                      AppStrings.t(lang, 'cd.prize_pool'),
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
@@ -60,7 +57,7 @@ class PrizePoolCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      prizePool ?? 'Prize details not announced',
+                      prizePool ?? AppStrings.t(lang, 'cd.prize_unannounced'),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -74,8 +71,7 @@ class PrizePoolCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            prizeDescription ??
-                'Award breakdown has not been provided by the organizer.',
+            prizeDescription ?? AppStrings.t(lang, 'cd.prize_no_breakdown'),
             style: const TextStyle(
               fontSize: 12,
               color: AppColors.textSecondary,

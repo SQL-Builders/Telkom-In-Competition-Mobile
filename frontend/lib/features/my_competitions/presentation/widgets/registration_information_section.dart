@@ -1,15 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Registration information section of the Competition Detail screen
 /// (spec §18).
-///
-/// Every value is informational only: the registration link is displayed as
-/// text (never opened) and missing data falls back to explicit placeholder
-/// copy, so no fee, method, or URL is ever invented. Compact v3: a 16/w800
-/// heading, a half-width fee card, a full-width text-only method card, and a
-/// standalone info caption below.
-class RegistrationInformationSection extends StatelessWidget {
+class RegistrationInformationSection extends ConsumerWidget {
   const RegistrationInformationSection({
     super.key,
     this.registrationFee,
@@ -29,7 +25,8 @@ class RegistrationInformationSection extends StatelessWidget {
   final String? registrationUrl;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final method = registrationMethod;
     final url = registrationUrl;
     final hasLink = url != null && url.isNotEmpty;
@@ -37,9 +34,9 @@ class RegistrationInformationSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Registration information',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'cd.reg_info_title'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -50,14 +47,14 @@ class RegistrationInformationSection extends StatelessWidget {
           children: [
             Expanded(
               flex: 1,
-              child: _RegistrationFeeCard(fee: registrationFee),
+              child: _RegistrationFeeCard(fee: registrationFee, lang: lang),
             ),
             const SizedBox(width: 10),
             const Expanded(flex: 1, child: SizedBox.shrink()),
           ],
         ),
         const SizedBox(height: 10),
-        _RegistrationMethodCard(method: method),
+        _RegistrationMethodCard(method: method, lang: lang),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,7 +70,7 @@ class RegistrationInformationSection extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                hasLink ? url : 'Official registration link not available.',
+                hasLink ? url : AppStrings.t(lang, 'cd.reg_link_empty'),
                 style: TextStyle(
                   fontSize: 12,
                   color: hasLink ? AppColors.info : AppColors.muted,
@@ -90,9 +87,10 @@ class RegistrationInformationSection extends StatelessWidget {
 
 /// Half-width white card with the compact icon box and the registration fee.
 class _RegistrationFeeCard extends StatelessWidget {
-  const _RegistrationFeeCard({required this.fee});
+  const _RegistrationFeeCard({required this.fee, required this.lang});
 
   final String? fee;
+  final AppLanguage lang;
 
   @override
   Widget build(BuildContext context) {
@@ -124,9 +122,9 @@ class _RegistrationFeeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Registration fee',
-                  style: TextStyle(
+                Text(
+                  AppStrings.t(lang, 'cd.reg_fee'),
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppColors.muted,
@@ -134,7 +132,7 @@ class _RegistrationFeeCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  fee ?? 'Not provided',
+                  fee ?? AppStrings.t(lang, 'cd.not_provided'),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -153,9 +151,10 @@ class _RegistrationFeeCard extends StatelessWidget {
 /// Full-width white card showing the registration method as plain text (no
 /// icon box and no label), plus the prototype-data note when it is missing.
 class _RegistrationMethodCard extends StatelessWidget {
-  const _RegistrationMethodCard({required this.method});
+  const _RegistrationMethodCard({required this.method, required this.lang});
 
   final String? method;
+  final AppLanguage lang;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +174,7 @@ class _RegistrationMethodCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            providedMethod ?? 'Official registration method not provided',
+            providedMethod ?? AppStrings.t(lang, 'cd.reg_method_empty'),
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -184,9 +183,9 @@ class _RegistrationMethodCard extends StatelessWidget {
           ),
           if (providedMethod == null) ...[
             const SizedBox(height: 6),
-            const Text(
-              'Registration instructions are not available in the prototype data.',
-              style: TextStyle(
+            Text(
+              AppStrings.t(lang, 'cd.reg_method_note'),
+              style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
                 height: 1.4,

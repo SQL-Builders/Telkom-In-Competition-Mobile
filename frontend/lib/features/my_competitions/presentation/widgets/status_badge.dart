@@ -1,37 +1,39 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Status pill for participation cards (PRD §7.6.B/§11.2).
-///
-/// Split out of the shared card widget
-/// (`explore/presentation/widgets/competition_card.dart`) so the Update Status
-/// information card can show the current status with the same styling.
-///
-/// The color mapping is PROVISIONAL: it reuses the existing semantic tokens
-/// until the final per-status palette is confirmed by the design/Update
-/// Status PRD.
-class StatusBadge extends StatelessWidget {
+class StatusBadge extends ConsumerWidget {
   const StatusBadge({super.key, required this.status});
 
   /// Status rendered by the pill.
   final ParticipationStatus status;
 
   @override
-  Widget build(BuildContext context) {
-    final (foreground, background) = switch (status) {
-      ParticipationStatus.planned => (AppColors.info, AppColors.infoLight),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
+    final (foreground, background, label) = switch (status) {
+      ParticipationStatus.planned => (
+        AppColors.info,
+        AppColors.infoLight,
+        AppStrings.t(lang, 'status.planned'),
+      ),
       ParticipationStatus.preparing => (
         AppColors.warning,
         AppColors.warningLight,
+        AppStrings.t(lang, 'status.preparing'),
       ),
       ParticipationStatus.registered => (
         AppColors.primary,
         AppColors.primaryLight,
+        AppStrings.t(lang, 'status.registered'),
       ),
       ParticipationStatus.completed => (
         AppColors.success,
         AppColors.successLight,
+        AppStrings.t(lang, 'status.completed'),
       ),
     };
 
@@ -42,7 +44,7 @@ class StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
       ),
       child: Text(
-        status.label,
+        label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(

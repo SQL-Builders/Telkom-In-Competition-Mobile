@@ -1,15 +1,12 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/presentation/utils/my_competitions_formatters.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Final submission and competition date rows of the Competition Detail
 /// screen (spec §10).
-///
-/// Both values derive from the shared date formatter: missing dates render
-/// the `Date TBD` placeholder instead of an invented date. Label and value
-/// share the row width via `Expanded` and the value ellipsizes, so the rows
-/// never overflow on small screens or at large text scales.
-class CompetitionDateRows extends StatelessWidget {
+class CompetitionDateRows extends ConsumerWidget {
   const CompetitionDateRows({
     super.key,
     this.finalSubmissionDate,
@@ -23,7 +20,8 @@ class CompetitionDateRows extends StatelessWidget {
   final DateTime? competitionDate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -34,12 +32,12 @@ class CompetitionDateRows extends StatelessWidget {
       child: Column(
         children: [
           _DateRow(
-            label: 'Final submission',
+            label: AppStrings.t(lang, 'cd.final_submission'),
             value: formatCompetitionDate(finalSubmissionDate),
           ),
           const Divider(height: 1, thickness: 1, color: AppColors.border),
           _DateRow(
-            label: 'Competition date',
+            label: AppStrings.t(lang, 'cd.competition_date'),
             value: formatCompetitionDate(competitionDate),
           ),
         ],

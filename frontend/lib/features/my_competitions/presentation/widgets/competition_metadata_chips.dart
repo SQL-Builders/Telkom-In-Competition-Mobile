@@ -1,14 +1,12 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Metadata pills of the Competition Detail screen (spec §6.2).
-///
-/// The registration status of the competition and the personal participation
-/// status are deliberately separate pills: they are different concepts and
-/// are never merged into a single chip.
-class CompetitionMetadataChips extends StatelessWidget {
+class CompetitionMetadataChips extends ConsumerWidget {
   const CompetitionMetadataChips({
     super.key,
     this.category,
@@ -30,9 +28,20 @@ class CompetitionMetadataChips extends StatelessWidget {
   final ParticipationStatus personalStatus;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final category = this.category;
     final level = this.level;
+    final regLabel = registrationStatus == RegistrationStatus.open
+        ? AppStrings.t(lang, 'status.open')
+        : AppStrings.t(lang, 'status.closed');
+    final levelLabel = switch (level) {
+      CompetitionLevel.regional => AppStrings.t(lang, 'level.regional'),
+      CompetitionLevel.national => AppStrings.t(lang, 'level.national'),
+      CompetitionLevel.international =>
+        AppStrings.t(lang, 'level.international'),
+      null => null,
+    };
 
     return Wrap(
       spacing: 10,
@@ -46,7 +55,7 @@ class CompetitionMetadataChips extends StatelessWidget {
             foreground: AppColors.primary,
           ),
         _MetadataChip(
-          label: registrationStatus.label,
+          label: regLabel,
           background: registrationStatus == RegistrationStatus.open
               ? AppColors.successLight
               : AppColors.surfaceSecondary,
@@ -54,9 +63,9 @@ class CompetitionMetadataChips extends StatelessWidget {
               ? AppColors.success
               : AppColors.textSecondary,
         ),
-        if (level != null)
+        if (levelLabel != null)
           _MetadataChip(
-            label: level.label,
+            label: levelLabel,
             background: AppColors.primaryLight,
             foreground: AppColors.primary,
           ),

@@ -1,11 +1,13 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// About-the-competition section of the Competition Detail screen (spec §11).
 ///
 /// Only organizer-provided content is rendered; when every input is empty the
 /// whole section collapses so the detail screen stays compact.
-class AboutCompetitionSection extends StatelessWidget {
+class AboutCompetitionSection extends ConsumerWidget {
   const AboutCompetitionSection({
     super.key,
     this.description,
@@ -31,7 +33,8 @@ class AboutCompetitionSection extends StatelessWidget {
   final List<String> deliverables;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final description = this.description;
     final theme = this.theme;
     final hasDescription = description != null && description.isNotEmpty;
@@ -47,9 +50,9 @@ class AboutCompetitionSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'About the competition',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'cd.about_title'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -68,7 +71,7 @@ class AboutCompetitionSection extends StatelessWidget {
         ],
         if (hasTheme) ...[
           const SizedBox(height: 10),
-          const Text('Theme / challenge', style: _headingStyle),
+          Text(AppStrings.t(lang, 'cd.theme'), style: _headingStyle),
           const SizedBox(height: 6),
           Text(
             theme,
@@ -81,19 +84,19 @@ class AboutCompetitionSection extends StatelessWidget {
         ],
         if (objectives.isNotEmpty) ...[
           const SizedBox(height: 10),
-          const Text('Objectives', style: _headingStyle),
+          Text(AppStrings.t(lang, 'cd.objectives'), style: _headingStyle),
           const SizedBox(height: 8),
           ..._bulletRows(objectives),
         ],
         if (fields.isNotEmpty) ...[
           const SizedBox(height: 10),
-          const Text('Fields', style: _headingStyle),
+          Text(AppStrings.t(lang, 'cd.fields'), style: _headingStyle),
           const SizedBox(height: 8),
           ..._bulletRows(fields),
         ],
         if (deliverables.isNotEmpty) ...[
           const SizedBox(height: 10),
-          const Text('Required deliverables', style: _headingStyle),
+          Text(AppStrings.t(lang, 'cd.deliverables'), style: _headingStyle),
           const SizedBox(height: 8),
           ..._bulletRows(deliverables),
         ],

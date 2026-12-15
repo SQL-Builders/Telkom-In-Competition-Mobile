@@ -1,15 +1,12 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Mode / format / team size cards of the Competition Detail screen
 /// (spec §6.4).
-///
-/// Unknown values render the neutral `N/A` placeholder; an individual format
-/// without an explicit team size shows `Individual` instead. Each card keeps
-/// the compact horizontal layout of the DETAIL LOMBA reference: leading icon
-/// box, then the label and value stacked to its right.
-class CompetitionDetailsGrid extends StatelessWidget {
+class CompetitionDetailsGrid extends ConsumerWidget {
   const CompetitionDetailsGrid({
     super.key,
     this.mode,
@@ -28,10 +25,22 @@ class CompetitionDetailsGrid extends StatelessWidget {
   final String? teamSize;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final mode = this.mode;
     final format = this.format;
     final teamSize = this.teamSize;
+    final formatLabel = switch (format) {
+      CompetitionFormat.individual => AppStrings.t(lang, 'cd.individual'),
+      CompetitionFormat.team => AppStrings.t(lang, 'cd.team'),
+      null => 'N/A',
+    };
+    final localizedTeamSize = teamSize != null && lang == AppLanguage.id
+        ? teamSize
+            .replaceAll('Max ', 'Maks ')
+            .replaceAll(' members', ' anggota')
+            .replaceAll(' member', ' anggota')
+        : teamSize;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,7 +55,7 @@ class CompetitionDetailsGrid extends StatelessWidget {
                   CompetitionMode.hybrid => Icons.apartment_rounded,
                   null => Icons.tune_rounded,
                 },
-                label: 'Mode',
+                label: AppStrings.t(lang, 'cd.mode'),
                 value: mode?.label ?? 'N/A',
               ),
             ),
@@ -58,8 +67,8 @@ class CompetitionDetailsGrid extends StatelessWidget {
                   CompetitionFormat.team => Icons.groups_rounded,
                   null => Icons.tune_rounded,
                 },
-                label: 'Format',
-                value: format?.label ?? 'N/A',
+                label: AppStrings.t(lang, 'cd.format'),
+                value: formatLabel,
               ),
             ),
           ],
@@ -70,11 +79,11 @@ class CompetitionDetailsGrid extends StatelessWidget {
             Expanded(
               child: _DetailCard(
                 icon: Icons.group_rounded,
-                label: 'Team size',
+                label: AppStrings.t(lang, 'cd.team_size'),
                 value:
-                    teamSize ??
+                    localizedTeamSize ??
                     (format == CompetitionFormat.individual
-                        ? 'Individual'
+                        ? AppStrings.t(lang, 'cd.individual')
                         : 'N/A'),
               ),
             ),

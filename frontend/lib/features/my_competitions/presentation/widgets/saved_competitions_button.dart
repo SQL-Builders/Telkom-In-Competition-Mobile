@@ -1,19 +1,18 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Saved competitions entry of the Competition Detail screen (spec §16).
-///
-/// Compact v3: a centered link row (leading red chevron + red label) instead
-/// of a card. Tapping only forwards through [onTap]; the screen owns the
-/// feedback since the saved-competitions list is not part of the MVP.
-class SavedCompetitionsButton extends StatelessWidget {
+class SavedCompetitionsButton extends ConsumerWidget {
   const SavedCompetitionsButton({super.key, required this.onTap});
 
   /// Called when the row is tapped.
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -29,13 +28,13 @@ class SavedCompetitionsButton extends StatelessWidget {
               color: AppColors.primary,
             ),
             const SizedBox(width: 4),
-            const Flexible(
+            Flexible(
               child: Text(
-                'View Saved Competitions',
+                AppStrings.t(lang, 'cd.view_saved'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primary,

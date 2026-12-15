@@ -1,12 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Title heading and organizer line of the Competition Detail screen
 /// (spec §6.3).
-///
-/// The "Organized by" line is hidden when no organizer is provided; the
-/// title is always rendered.
-class CompetitionOrganizerSection extends StatelessWidget {
+class CompetitionOrganizerSection extends ConsumerWidget {
   const CompetitionOrganizerSection({
     super.key,
     required this.title,
@@ -20,7 +19,8 @@ class CompetitionOrganizerSection extends StatelessWidget {
   final String? organizer;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final organizer = this.organizer;
 
     return Column(
@@ -39,9 +39,9 @@ class CompetitionOrganizerSection extends StatelessWidget {
           Text.rich(
             TextSpan(
               children: [
-                const TextSpan(
-                  text: 'Organized by ',
-                  style: TextStyle(
+                TextSpan(
+                  text: AppStrings.t(lang, 'cd.organized_by'),
+                  style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondary,
                   ),

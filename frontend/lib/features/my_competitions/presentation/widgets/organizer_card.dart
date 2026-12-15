@@ -1,13 +1,10 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Organizer section of the Competition Detail screen (spec §17).
-///
-/// Missing organizer data falls back to explicit placeholder copy, and a logo
-/// URL that is absent or fails to load renders the plain red institution icon,
-/// so no organizer detail is ever invented. Compact v3: a 16/w800 heading over
-/// the 12-padded bordered card.
-class OrganizerCard extends StatelessWidget {
+class OrganizerCard extends ConsumerWidget {
   const OrganizerCard({
     super.key,
     this.organizerName,
@@ -25,16 +22,17 @@ class OrganizerCard extends StatelessWidget {
   final String? organizerDescription;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final name = organizerName;
     final logoUrl = organizerLogoUrl;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Organizer',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'cd.organizer_title'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -99,7 +97,8 @@ class OrganizerCard extends StatelessWidget {
                       const SizedBox(height: 4),
                     ],
                     Text(
-                      organizerDescription ?? 'Organizer details will be provided with the competition data source.',
+                      organizerDescription ??
+                          AppStrings.t(lang, 'cd.organizer_fallback'),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,

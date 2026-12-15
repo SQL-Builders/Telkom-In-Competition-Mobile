@@ -1,14 +1,16 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/domain/competition_timeline_item.dart';
 import 'package:app/features/my_competitions/presentation/utils/my_competitions_formatters.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Important timeline section of the Competition Detail screen (spec §13).
 ///
 /// Events are sorted by date at build time: completed events are marked green,
 /// the first future event is highlighted as the active/next one, and undated
 /// events are listed last. An empty timeline falls back to placeholder copy.
-class CompetitionTimeline extends StatelessWidget {
+class CompetitionTimeline extends ConsumerWidget {
   const CompetitionTimeline({super.key, required this.timeline});
 
   /// Timeline entries as provided by the organizer; empty shows the
@@ -16,13 +18,14 @@ class CompetitionTimeline extends StatelessWidget {
   final List<CompetitionTimelineItem> timeline;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Important timeline',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'cd.timeline_title'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -30,9 +33,9 @@ class CompetitionTimeline extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (timeline.isEmpty)
-          const Text(
-            'Timeline has not been provided.',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          Text(
+            AppStrings.t(lang, 'cd.timeline_empty'),
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
           )
         else
           ..._buildTimelineRows(),
