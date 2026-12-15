@@ -1,4 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/explore/data/models/competition.dart' as explore;
 import 'package:app/features/explore/presentation/controller/explore_controller.dart';
@@ -100,42 +101,55 @@ class CompetitionDetailScreen extends ConsumerWidget {
         final registrationStatus = participation.registrationStatusAt(
           DateTime.now(),
         );
+        final lang = ref.watch(appLocaleProvider);
         final mySubmission = ref
             .watch(
               mySubmissionForCompetitionProvider(participation.competitionId),
             )
             .valueOrNull;
+        final maxTeamMembers = _resolveMaxTeamMembers(
+          exploreCompetition ??
+              _findExploreCompetition(exploreState.competitions),
+          participation,
+        );
 
         final String? registerLabel;
         final Color? registerColor;
         final VoidCallback? onRegister;
 
         if (mySubmission == null) {
-          registerLabel = null;
+          registerLabel = registrationStatus == RegistrationStatus.open
+              ? AppStrings.t(lang, 'detail.reg_open')
+              : AppStrings.t(lang, 'detail.reg_closed');
           registerColor = null;
           onRegister = registrationStatus == RegistrationStatus.open
-              ? () => _openRegisterSheet(context, participation)
+              ? () => _openRegisterSheet(
+                  context,
+                  participation,
+                  maxTeamMembers: maxTeamMembers,
+                )
               : null;
         } else {
           switch (mySubmission.status) {
             case SubmissionStatus.pending:
-              registerLabel = 'Submitted (Pending)';
+              registerLabel = AppStrings.t(lang, 'detail.sub_pending');
               registerColor = const Color(0xFF64748B);
               onRegister = null;
             case SubmissionStatus.approved:
-              registerLabel = 'Registered (Approved)';
+              registerLabel = AppStrings.t(lang, 'detail.sub_approved');
               registerColor = const Color(0xFF16A34A);
               onRegister = null;
             case SubmissionStatus.revision:
-              registerLabel = 'Revise Submission';
+              registerLabel = AppStrings.t(lang, 'detail.sub_revision');
               registerColor = const Color(0xFFEA580C);
               onRegister = () => _openRegisterSheet(
                 context,
                 participation,
                 existingSubmission: mySubmission,
+                maxTeamMembers: maxTeamMembers,
               );
             case SubmissionStatus.rejected:
-              registerLabel = 'Submission Rejected';
+              registerLabel = AppStrings.t(lang, 'detail.sub_rejected');
               registerColor = const Color(0xFF64748B);
               onRegister = null;
           }
@@ -199,12 +213,14 @@ class CompetitionDetailScreen extends ConsumerWidget {
                         if (mySubmission != null) ...[
                           _SubmissionStatusCard(
                             submission: mySubmission,
+                            lang: lang,
                             onRevise: mySubmission.status ==
                                     SubmissionStatus.revision
                                 ? () => _openRegisterSheet(
                                     context,
                                     participation,
                                     existingSubmission: mySubmission,
+                                    maxTeamMembers: maxTeamMembers,
                                   )
                                 : null,
                           ),
@@ -350,7 +366,9 @@ class CompetitionDetailScreen extends ConsumerWidget {
           ),
           bottomNavigationBar: CompetitionBottomActions(
             registrationStatus: registrationStatus,
-            manageLabel: isTracked ? 'Manage Status' : 'Track Competition',
+            manageLabel: isTracked
+                ? AppStrings.t(lang, 'detail.manage_status')
+                : AppStrings.t(lang, 'detail.track'),
             registerLabel: registerLabel,
             registerColor: registerColor,
             onRegister: onRegister,
@@ -387,10 +405,25 @@ class CompetitionDetailScreen extends ConsumerWidget {
     );
   }
 
+  int _resolveMaxTeamMembers(
+    explore.Competition? exploreCompetition,
+    CompetitionParticipation participation,
+  ) {
+    if (exploreCompetition != null) return exploreCompetition.maxTeamMembers;
+    final raw = participation.teamSize ?? '';
+    final match = RegExp(r'\d+').firstMatch(raw);
+    if (match != null) {
+      final parsed = int.tryParse(match.group(0)!);
+      if (parsed != null && parsed >= 1 && parsed <= 20) return parsed;
+    }
+    return 3;
+  }
+
   Future<void> _openRegisterSheet(
     BuildContext context,
     CompetitionParticipation participation, {
     CompetitionSubmission? existingSubmission,
+    int maxTeamMembers = 3,
   }) async {
     final submitted = await showModalBottomSheet<bool>(
       context: context,
@@ -402,6 +435,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
       builder: (_) => _RegisterCompetitionSheet(
         participation: participation,
         existingSubmission: existingSubmission,
+        maxTeamMembers: maxTeamMembers,
       ),
     );
 
@@ -523,10 +557,12 @@ class _SectionDivider extends StatelessWidget {
 class _SubmissionStatusCard extends StatelessWidget {
   const _SubmissionStatusCard({
     required this.submission,
+    required this.lang,
     this.onRevise,
   });
 
   final CompetitionSubmission submission;
+  final AppLanguage lang;
   final VoidCallback? onRevise;
 
   @override
@@ -538,28 +574,28 @@ class _SubmissionStatusCard extends StatelessWidget {
             const Color(0xFFFDE68A),
             const Color(0xFFB45309),
             Icons.hourglass_top_rounded,
-            'Your registration is waiting for admin review.',
+            AppStrings.t(lang, 'detail.waiting_review'),
           ),
           SubmissionStatus.approved => (
             const Color(0xFFF0FDF4),
             const Color(0xFFBBF7D0),
             const Color(0xFF15803D),
             Icons.verified_rounded,
-            'Congratulations! Your registration has been approved.',
+            AppStrings.t(lang, 'detail.approved_desc'),
           ),
           SubmissionStatus.revision => (
             const Color(0xFFFFF7ED),
             const Color(0xFFFED7AA),
             const Color(0xFFC2410C),
             Icons.edit_note_rounded,
-            'Admin requested a revision before approval.',
+            AppStrings.t(lang, 'detail.revision_desc'),
           ),
           SubmissionStatus.rejected => (
             const Color(0xFFFEF2F2),
             const Color(0xFFFECACA),
             const Color(0xFFB91C1C),
             Icons.cancel_rounded,
-            'Your submission was not approved by the admin.',
+            AppStrings.t(lang, 'detail.rejected_desc'),
           ),
         };
 
@@ -627,6 +663,16 @@ class _SubmissionStatusCard extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
+          if (submission.teamMembers.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Members: ${submission.teamMembers.join(', ')}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
           if (submission.feedback.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
@@ -638,7 +684,7 @@ class _SubmissionStatusCard extends StatelessWidget {
                 border: Border.all(color: borderColor),
               ),
               child: Text(
-                'Admin Note: ${submission.feedback.trim()}',
+                '${AppStrings.t(lang, 'detail.admin_note')}: ${submission.feedback.trim()}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: Color(0xFF20232B),
@@ -654,9 +700,9 @@ class _SubmissionStatusCard extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onRevise,
                 icon: const Icon(Icons.edit_rounded, size: 16),
-                label: const Text(
-                  'Revise & Resubmit',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                label: Text(
+                  AppStrings.t(lang, 'detail.revise_btn'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: accentColor,
@@ -675,10 +721,12 @@ class _RegisterCompetitionSheet extends ConsumerStatefulWidget {
   const _RegisterCompetitionSheet({
     required this.participation,
     this.existingSubmission,
+    this.maxTeamMembers = 3,
   });
 
   final CompetitionParticipation participation;
   final CompetitionSubmission? existingSubmission;
+  final int maxTeamMembers;
 
   @override
   ConsumerState<_RegisterCompetitionSheet> createState() =>
@@ -690,12 +738,17 @@ class _RegisterCompetitionSheetState
   late final TextEditingController _teamController;
   late final TextEditingController _titleController;
   late final TextEditingController _linkController;
+  final _memberInputController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  late final List<String> _members;
   late String _stage;
   bool _submitting = false;
   String? _submitError;
 
   bool get _isRevision => widget.existingSubmission != null;
+  int get _maxAdditionalMembers =>
+      (widget.maxTeamMembers - 1).clamp(0, 19);
+  bool get _canAddMoreMembers => _members.length < _maxAdditionalMembers;
 
   @override
   void initState() {
@@ -704,6 +757,7 @@ class _RegisterCompetitionSheetState
     _teamController = TextEditingController(text: existing?.teamName ?? '');
     _titleController = TextEditingController(text: existing?.title ?? '');
     _linkController = TextEditingController(text: existing?.proposalUrl ?? '');
+    _members = List<String>.from(existing?.teamMembers ?? const []);
     _stage = existing?.stage ?? 'University';
   }
 
@@ -712,7 +766,18 @@ class _RegisterCompetitionSheetState
     _teamController.dispose();
     _titleController.dispose();
     _linkController.dispose();
+    _memberInputController.dispose();
     super.dispose();
+  }
+
+  void _addMember() {
+    if (!_canAddMoreMembers) return;
+    final name = _memberInputController.text.trim();
+    if (name.isEmpty) return;
+    setState(() {
+      _members.add(name);
+      _memberInputController.clear();
+    });
   }
 
   Future<void> _submit() async {
@@ -729,6 +794,7 @@ class _RegisterCompetitionSheetState
           submissionId: widget.existingSubmission!.id,
           teamName: _teamController.text,
           title: _titleController.text,
+          teamMembers: _members,
           proposalUrl: _linkController.text,
           stage: _stage,
         );
@@ -737,6 +803,7 @@ class _RegisterCompetitionSheetState
           participation: widget.participation,
           teamName: _teamController.text,
           title: _titleController.text,
+          teamMembers: _members,
           proposalUrl: _linkController.text,
           stage: _stage,
         );
@@ -755,6 +822,8 @@ class _RegisterCompetitionSheetState
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
+    final totalMembers = 1 + _members.length;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -781,7 +850,9 @@ class _RegisterCompetitionSheetState
               ),
               const SizedBox(height: 16),
               Text(
-                _isRevision ? 'Revise Submission' : 'Register for Competition',
+                _isRevision
+                    ? AppStrings.t(lang, 'detail.revise_title')
+                    : AppStrings.t(lang, 'detail.register_title'),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -870,9 +941,9 @@ class _RegisterCompetitionSheetState
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _stage,
-                decoration: const InputDecoration(
-                  labelText: 'Selection Stage',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: AppStrings.t(lang, 'detail.stage'),
+                  border: const OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(
@@ -892,6 +963,86 @@ class _RegisterCompetitionSheetState
                         }
                       },
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${AppStrings.t(lang, 'detail.members_label')} ($totalMembers/${widget.maxTeamMembers})',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF20232B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (_maxAdditionalMembers == 0)
+                Text(
+                  AppStrings.t(lang, 'detail.individual_only'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _memberInputController,
+                        enabled: !_submitting && _canAddMoreMembers,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _addMember(),
+                        decoration: InputDecoration(
+                          hintText: AppStrings.t(lang, 'detail.member_hint'),
+                          isDense: true,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: (!_submitting && _canAddMoreMembers)
+                          ? _addMember
+                          : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text(AppStrings.t(lang, 'detail.add_member')),
+                    ),
+                  ],
+                ),
+                if (!_canAddMoreMembers) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    AppStrings.t(lang, 'detail.max_reached'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+                if (_members.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: List.generate(_members.length, (idx) {
+                      return Chip(
+                        label: Text(_members[idx]),
+                        onDeleted: _submitting
+                            ? null
+                            : () => setState(() => _members.removeAt(idx)),
+                      );
+                    }),
+                  ),
+                ],
+              ],
               if (_submitError != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -924,8 +1075,8 @@ class _RegisterCompetitionSheetState
                         )
                       : Text(
                           _isRevision
-                              ? 'Submit Revision'
-                              : 'Submit Registration',
+                              ? AppStrings.t(lang, 'detail.submit_rev')
+                              : AppStrings.t(lang, 'detail.submit_reg'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),

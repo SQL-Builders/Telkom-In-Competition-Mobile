@@ -1,3 +1,4 @@
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/explore/data/models/competition.dart';
 import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:app/features/home/presentation/widgets/blob_clipper.dart';
@@ -168,6 +169,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
     final exploreState = ref.watch(exploreControllerProvider);
     final recommendedCompetitions = _mapToRecommendedCards(
       exploreState.competitions,
@@ -572,9 +574,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             const SizedBox(height: 24),
 
-                            const Text(
-                              'Your next big win\nstarts here.',
-                              style: TextStyle(
+                            Text(
+                              AppStrings.t(lang, 'home.hero'),
+                              style: const TextStyle(
                                 fontSize: 28,
                                 height: 1.15,
                                 fontWeight: FontWeight.w800,
@@ -584,9 +586,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             const SizedBox(height: 10),
 
-                            const Text(
-                              'Discover competitions that match your interests and empower your ambitions.',
-                              style: TextStyle(
+                            Text(
+                              AppStrings.t(lang, 'home.subtitle'),
+                              style: const TextStyle(
                                 fontSize: 13,
                                 height: 1.5,
                                 color: Colors.black54,
@@ -597,7 +599,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             TextFieldCustom(
                               prefixIcon: Icons.search,
-                              hintText: 'Cari kompetisi...',
+                              hintText: AppStrings.t(lang, 'home.search_hint'),
                               sufixIcon: Icons.tune,
                               controller: _searchController,
                               focusNode: _searchFocusNode,
@@ -611,7 +613,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const SizedBox(height: 20),
 
                             TitleAndSubtitle(
-                              title: 'Featured Competition',
+                              title: AppStrings.t(lang, 'home.featured'),
                               onPress: () {
                                 context.push('/calendar');
                               },

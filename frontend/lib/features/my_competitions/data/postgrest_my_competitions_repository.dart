@@ -118,6 +118,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     required String competitionId,
     required String teamName,
     required String title,
+    List<String> teamMembers = const [],
     String? proposalUrl,
     String stage = 'University',
   }) async {
@@ -135,6 +136,10 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
         'competition_id': competitionId,
         'user_id': userId,
         'team_name': teamName.trim(),
+        'team_members': teamMembers
+            .map((m) => m.trim())
+            .where((m) => m.isNotEmpty)
+            .toList(),
         'student_name': 'Student',
         'student_email': '',
         'title': title.trim(),
@@ -189,6 +194,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     required String submissionId,
     required String teamName,
     required String title,
+    List<String> teamMembers = const [],
     String? proposalUrl,
     String stage = 'University',
   }) async {
@@ -203,6 +209,10 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
       headers: const {'Prefer': 'return=representation'},
       body: {
         'team_name': teamName.trim(),
+        'team_members': teamMembers
+            .map((m) => m.trim())
+            .where((m) => m.isNotEmpty)
+            .toList(),
         'title': title.trim(),
         'proposal_url': (cleanUrl != null && cleanUrl.isNotEmpty)
             ? cleanUrl
@@ -301,6 +311,9 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
           (comp['full_description'] ?? comp['description'] ?? '').toString(),
       organizer: comp['organizer_name']?.toString() ?? 'Telkom University',
       organizerLogoUrl: comp['organizer_logo_url']?.toString(),
+      teamSize: comp['max_team_members'] != null
+          ? 'Max ${comp['max_team_members']} members'
+          : null,
       prizePool: prizes.isNotEmpty ? prizes.first : null,
       prizeDescription: prizes.length > 1 ? prizes.join(' • ') : null,
       registrationDeadline: deadline,

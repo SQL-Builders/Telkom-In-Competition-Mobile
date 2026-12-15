@@ -1,4 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/core/notifications/deadline_notification_service.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/my_competitions/presentation/providers/deadline_reminder_providers.dart';
@@ -159,11 +160,61 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  void _openLanguagePicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        final current = ref.read(appLocaleProvider);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              const Text(
+                'Language / Bahasa',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              for (final option in AppLanguage.values)
+                ListTile(
+                  leading: Icon(
+                    current == option
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: current == option
+                        ? AppColors.primary
+                        : AppColors.muted,
+                  ),
+                  title: Text(option.label),
+                  onTap: () {
+                    ref.read(appLocaleProvider.notifier).setLanguage(option);
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
+    final lang = ref.watch(appLocaleProvider);
 
     final menuItems = <ProfileMenuItemData>[
+      ProfileMenuItemData(
+        icon: Icons.translate_rounded,
+        title: '${AppStrings.t(lang, 'profile.language')} (${lang.shortLabel})',
+        subtitle: AppStrings.t(lang, 'profile.language_subtitle'),
+        onTap: _openLanguagePicker,
+      ),
       ProfileMenuItemData(
         icon: Icons.edit_outlined,
         title: 'Edit Profile',

@@ -1,32 +1,34 @@
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_theme.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
-  static const _items = <_NavigationItem>[
+  static List<_NavigationItem> _itemsFor(AppLanguage lang) => <_NavigationItem>[
     _NavigationItem(
-      label: 'Home',
+      label: AppStrings.t(lang, 'nav.home'),
       icon: Icons.home_outlined,
       activeIcon: Icons.home_rounded,
     ),
     _NavigationItem(
-      label: 'Explore',
+      label: AppStrings.t(lang, 'nav.explore'),
       icon: Icons.explore_outlined,
       activeIcon: Icons.explore_rounded,
     ),
     _NavigationItem(
-      label: 'Tracked',
+      label: AppStrings.t(lang, 'nav.tracked'),
       semanticLabel: 'My Competitions',
       icon: Icons.emoji_events_outlined,
       activeIcon: Icons.emoji_events_rounded,
     ),
     _NavigationItem(
-      label: 'Profile',
+      label: AppStrings.t(lang, 'nav.profile'),
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
     ),
@@ -40,8 +42,10 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
+    final lang = ref.watch(appLocaleProvider);
+    final items = _itemsFor(lang);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -58,8 +62,8 @@ class AppShell extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
-                children: List.generate(_items.length, (index) {
-                  final item = _items[index];
+                children: List.generate(items.length, (index) {
+                  final item = items[index];
                   final isSelected = currentIndex == index;
 
                   return Expanded(

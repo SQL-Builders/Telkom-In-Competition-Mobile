@@ -1,4 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/explore/data/models/competition.dart';
 import 'package:app/features/explore/presentation/controller/explore_controller.dart';
 import 'package:app/features/explore/presentation/widgets/competition_card.dart';
@@ -58,6 +59,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -78,13 +80,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Explore Competitions',
+                        AppStrings.t(lang, 'explore.title'),
                         style: Theme.of(context).textTheme.headlineLarge
                             ?.copyWith(fontSize: 26, letterSpacing: -0.7),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Find your next opportunity to grow.',
+                        AppStrings.t(lang, 'explore.subtitle'),
                         style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: AppColors.textSecondary),
                       ),

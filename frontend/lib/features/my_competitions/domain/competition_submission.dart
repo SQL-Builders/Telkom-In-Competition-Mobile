@@ -18,6 +18,7 @@ class CompetitionSubmission {
     required this.stage,
     required this.status,
     this.proposalUrl,
+    this.teamMembers = const [],
     this.score,
     this.feedback = '',
     this.submittedAt,
@@ -30,6 +31,7 @@ class CompetitionSubmission {
   final String stage;
   final SubmissionStatus status;
   final String? proposalUrl;
+  final List<String> teamMembers;
   final double? score;
   final String feedback;
   final DateTime? submittedAt;
@@ -51,6 +53,16 @@ class CompetitionSubmission {
       parsedScore = double.tryParse(rawScore.toString());
     }
 
+    final rawMembers = map['team_members'];
+    final members = rawMembers is List
+        ? rawMembers
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+
+    final rawFeedback = (map['feedback'] ?? '').toString().trim();
+
     return CompetitionSubmission(
       id: (map['id'] ?? '').toString(),
       competitionId: (map['competition_id'] ?? '').toString(),
@@ -59,8 +71,9 @@ class CompetitionSubmission {
       stage: (map['stage'] ?? 'University').toString(),
       status: status,
       proposalUrl: map['proposal_url']?.toString(),
+      teamMembers: members,
       score: parsedScore,
-      feedback: (map['feedback'] ?? '').toString(),
+      feedback: rawFeedback == '[object Object]' ? '' : rawFeedback,
       submittedAt: DateTime.tryParse(
         (map['submitted_at'] ?? '').toString(),
       )?.toLocal(),

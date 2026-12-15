@@ -72,6 +72,9 @@ class CompetitionRepository {
       deadline: parsedDeadline,
       format: format,
       posterUrl: row['poster_url']?.toString(),
+      maxTeamMembers: (row['max_team_members'] is num)
+          ? (row['max_team_members'] as num).toInt().clamp(1, 20)
+          : 3,
     );
   }
 }

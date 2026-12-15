@@ -12,6 +12,7 @@ class Competition {
     required this.deadline,
     required this.format,
     this.posterUrl,
+    this.maxTeamMembers = 3,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class Competition {
   final DateTime deadline;
   final CompetitionFormat format;
   final String? posterUrl;
+  final int maxTeamMembers;
 
   DeadlineStatus get deadlineStatus {
     final today = DateTime.now();

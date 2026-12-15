@@ -127,6 +127,7 @@ class MyCompetitionsController
     required CompetitionParticipation participation,
     required String teamName,
     required String title,
+    List<String> teamMembers = const [],
     String? proposalUrl,
     String stage = 'University',
   }) async {
@@ -136,6 +137,7 @@ class MyCompetitionsController
         competitionId: participation.competitionId,
         teamName: teamName,
         title: title,
+        teamMembers: teamMembers,
         proposalUrl: proposalUrl,
         stage: stage,
       );
@@ -163,6 +165,7 @@ class MyCompetitionsController
     required String submissionId,
     required String teamName,
     required String title,
+    List<String> teamMembers = const [],
     String? proposalUrl,
     String stage = 'University',
   }) async {
@@ -172,6 +175,7 @@ class MyCompetitionsController
         submissionId: submissionId,
         teamName: teamName,
         title: title,
+        teamMembers: teamMembers,
         proposalUrl: proposalUrl,
         stage: stage,
       );
