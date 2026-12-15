@@ -858,7 +858,6 @@ class _RegisterCompetitionSheetState
   late final TextEditingController _teamController;
   late final TextEditingController _titleController;
   late final TextEditingController _linkController;
-  final _memberInputController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   late final List<String> _members;
   late String _stage;
@@ -866,9 +865,6 @@ class _RegisterCompetitionSheetState
   String? _submitError;
 
   bool get _isRevision => widget.existingSubmission != null;
-  int get _maxAdditionalMembers =>
-      (widget.maxTeamMembers - 1).clamp(0, 19);
-  bool get _canAddMoreMembers => _members.length < _maxAdditionalMembers;
 
   @override
   void initState() {
@@ -899,18 +895,7 @@ class _RegisterCompetitionSheetState
     _teamController.dispose();
     _titleController.dispose();
     _linkController.dispose();
-    _memberInputController.dispose();
     super.dispose();
-  }
-
-  void _addMember() {
-    if (!_canAddMoreMembers) return;
-    final name = _memberInputController.text.trim();
-    if (name.isEmpty) return;
-    setState(() {
-      _members.add(name);
-      _memberInputController.clear();
-    });
   }
 
   Future<void> _submit() async {
@@ -957,7 +942,6 @@ class _RegisterCompetitionSheetState
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(appLocaleProvider);
-    final totalMembers = 1 + _members.length;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -1097,86 +1081,6 @@ class _RegisterCompetitionSheetState
                         }
                       },
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${AppStrings.t(lang, 'detail.members_label')} ($totalMembers/${widget.maxTeamMembers})',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF20232B),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              if (_maxAdditionalMembers == 0)
-                Text(
-                  AppStrings.t(lang, 'detail.individual_only'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                )
-              else ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _memberInputController,
-                        enabled: !_submitting && _canAddMoreMembers,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _addMember(),
-                        decoration: InputDecoration(
-                          hintText: AppStrings.t(lang, 'detail.member_hint'),
-                          isDense: true,
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: (!_submitting && _canAddMoreMembers)
-                          ? _addMember
-                          : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: Text(AppStrings.t(lang, 'detail.add_member')),
-                    ),
-                  ],
-                ),
-                if (!_canAddMoreMembers) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    AppStrings.t(lang, 'detail.max_reached'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-                if (_members.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: List.generate(_members.length, (idx) {
-                      return Chip(
-                        label: Text(_members[idx]),
-                        onDeleted: _submitting
-                            ? null
-                            : () => setState(() => _members.removeAt(idx)),
-                      );
-                    }),
-                  ),
-                ],
-              ],
               if (_submitError != null) ...[
                 const SizedBox(height: 10),
                 Text(
