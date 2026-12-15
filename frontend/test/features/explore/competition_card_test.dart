@@ -23,6 +23,7 @@ import 'package:app/features/my_competitions/domain/competition_participation.da
 import 'package:app/features/my_competitions/presentation/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // ---------------------------------------------------------------------------
@@ -57,11 +58,13 @@ Competition _competition({
 /// horizontal RenderFlex overflow inside the card.
 Future<void> _pumpCard(WidgetTester tester, Widget card) {
   return tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: card,
+    ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: card,
+          ),
         ),
       ),
     ),

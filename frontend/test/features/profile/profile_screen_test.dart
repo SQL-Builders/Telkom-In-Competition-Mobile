@@ -75,7 +75,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(EditProfileScreen), findsOneWidget);
-    expect(find.text('Change photo'), findsOneWidget);
     expect(find.text('Full name'), findsOneWidget);
     expect(find.text('Email address'), findsOneWidget);
     expect(find.text('University'), findsOneWidget);
@@ -91,8 +90,6 @@ void main() {
     await tester.pumpWidget(buildEditProfileSubject());
 
     expect(find.text('Edit Profile'), findsOneWidget);
-    expect(find.text('Change photo'), findsOneWidget);
-    expect(find.text('JPG or PNG, maximum 2 MB'), findsOneWidget);
     expect(find.text('Mahananta'), findsOneWidget);
     expect(find.text('mahasiswa@telkomuniversity.ac.id'), findsOneWidget);
     expect(find.text('Telkom University'), findsOneWidget);

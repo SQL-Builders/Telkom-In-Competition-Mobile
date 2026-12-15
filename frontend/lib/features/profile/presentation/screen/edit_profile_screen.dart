@@ -86,12 +86,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  void _onChangePhoto() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Photo upload feature coming soon!')),
-    );
-  }
-
   String get _avatarInitial {
     final trimmed = _nameController.text.trim();
     if (trimmed.isEmpty) return 'M';
@@ -230,42 +224,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               fontSize: 26,
               fontWeight: FontWeight.w800,
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        InkWell(
-          onTap: _onChangePhoto,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                Text(
-                  'Change photo',
-                  style: TextStyle(
-                    color: Color(0xFFD6183C),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(width: 6),
-                Icon(
-                  Icons.edit_outlined,
-                  size: 15,
-                  color: Color(0xFFD6183C),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'JPG or PNG, maximum 2 MB',
-          style: TextStyle(
-            color: Color(0xFF9CA3AF),
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
           ),
         ),
       ],
