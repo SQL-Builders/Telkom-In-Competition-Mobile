@@ -887,7 +887,7 @@ class _RegisterCompetitionSheetState
           ? existing.teamMembers
           : teamExtraMembers,
     );
-    _stage = existing?.stage ?? 'University';
+    _stage = existing?.stage ?? 'Kampus Bandung';
   }
 
   @override
@@ -1057,29 +1057,40 @@ class _RegisterCompetitionSheetState
                 },
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _stage,
-                decoration: InputDecoration(
-                  labelText: AppStrings.t(lang, 'detail.stage'),
-                  border: const OutlineInputBorder(),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'University',
-                    child: Text('University Stage'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'National',
-                    child: Text('National Stage'),
-                  ),
-                ],
-                onChanged: _submitting
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() => _stage = value);
-                        }
-                      },
+              Consumer(
+                builder: (context, ref, _) {
+                  final campuses = ref.watch(campusesProvider).valueOrNull ??
+                      const [
+                        'Kampus Bandung',
+                        'Kampus Purwokerto',
+                        'Kampus Jakarta',
+                        'Kampus Surabaya',
+                      ];
+                  final options = campuses.contains(_stage)
+                      ? campuses
+                      : [...campuses, _stage];
+                  final selectedValue = options.contains(_stage)
+                      ? _stage
+                      : options.first;
+                  return DropdownButtonFormField<String>(
+                    initialValue: selectedValue,
+                    decoration: InputDecoration(
+                      labelText: AppStrings.t(lang, 'detail.stage'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final campus in options)
+                        DropdownMenuItem(value: campus, child: Text(campus)),
+                    ],
+                    onChanged: _submitting
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _stage = value);
+                            }
+                          },
+                  );
+                },
               ),
               if (_submitError != null) ...[
                 const SizedBox(height: 10),

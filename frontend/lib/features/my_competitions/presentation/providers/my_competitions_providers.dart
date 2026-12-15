@@ -34,6 +34,20 @@ final myCompetitionsControllerProvider =
       List<CompetitionParticipation>
     >(MyCompetitionsController.new);
 
+/// Loads the active Telkom University campus branches managed by Web Admin.
+final campusesProvider = FutureProvider.autoDispose<List<String>>((ref) async {
+  final repo = ref.watch(myCompetitionsRepositoryProvider);
+  if (repo is PostgrestMyCompetitionsRepository) {
+    return repo.fetchCampuses();
+  }
+  return const [
+    'Kampus Bandung',
+    'Kampus Purwokerto',
+    'Kampus Jakarta',
+    'Kampus Surabaya',
+  ];
+});
+
 /// Loads the signed-in student's own submission for [competitionId], if any.
 final mySubmissionForCompetitionProvider =
     FutureProvider.autoDispose.family<CompetitionSubmission?, String>((

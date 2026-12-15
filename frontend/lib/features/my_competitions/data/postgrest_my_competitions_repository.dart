@@ -229,6 +229,39 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     );
   }
 
+  Future<List<String>> fetchCampuses() async {
+    const fallback = [
+      'Kampus Bandung',
+      'Kampus Purwokerto',
+      'Kampus Jakarta',
+      'Kampus Surabaya',
+    ];
+    if (!_auth.isInitialized) return fallback;
+    try {
+      final response = await _auth.authorizedRequest(
+        method: 'GET',
+        uri: ApiConfig.restUri('/campuses', {
+          'select': 'name',
+          'is_active': 'eq.true',
+          'order': 'created_at.asc',
+        }),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return fallback;
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) return fallback;
+      final names = decoded
+          .whereType<Map<String, dynamic>>()
+          .map((e) => (e['name'] ?? '').toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false);
+      return names.isEmpty ? fallback : names;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   static CompetitionParticipation _fromRow(Map<String, dynamic> row) {
     final comp = row['competitions'] is Map<String, dynamic>
         ? row['competitions'] as Map<String, dynamic>
