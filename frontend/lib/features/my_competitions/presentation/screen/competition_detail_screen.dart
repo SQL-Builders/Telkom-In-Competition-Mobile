@@ -337,14 +337,6 @@ class CompetitionDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     CompetitionParticipation participation,
   ) async {
-    final teamController = TextEditingController();
-    final titleController = TextEditingController();
-    final linkController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    String stage = 'University';
-    bool submitting = false;
-    String? submitError;
-
     final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -352,208 +344,8 @@ class CompetitionDetailScreen extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: AppColors.border,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Register for Competition',
-                        style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        participation.title,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: teamController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Team / Participant Name',
-                          hintText: 'e.g. Tim Garuda Telkom',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (v) {
-                          final trimmed = v?.trim() ?? '';
-                          if (trimmed.isEmpty) return 'Team name is required';
-                          if (trimmed.length > 120) return 'Max 120 characters';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: titleController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Proposal / Project Title',
-                          hintText: 'e.g. Smart Campus Energy Monitor',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (v) {
-                          final trimmed = v?.trim() ?? '';
-                          if (trimmed.isEmpty) {
-                            return 'Proposal title is required';
-                          }
-                          if (trimmed.length > 200) return 'Max 200 characters';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: linkController,
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          labelText: 'Proposal / Pitch Deck Link (optional)',
-                          hintText: 'https://drive.google.com/...',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (v) {
-                          final trimmed = v?.trim() ?? '';
-                          if (trimmed.isEmpty) return null;
-                          if (!trimmed.startsWith('https://') ||
-                              trimmed.contains(RegExp(r'\s'))) {
-                            return 'Link must start with https:// (no spaces)';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: stage,
-                        decoration: const InputDecoration(
-                          labelText: 'Selection Stage',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'University',
-                            child: Text('University Stage'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'National',
-                            child: Text('National Stage'),
-                          ),
-                        ],
-                        onChanged: submitting
-                            ? null
-                            : (value) {
-                                if (value != null) {
-                                  setModalState(() => stage = value);
-                                }
-                              },
-                      ),
-                      if (submitError != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          submitError!,
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: FilledButton(
-                          onPressed: submitting
-                              ? null
-                              : () async {
-                                  if (!formKey.currentState!.validate()) return;
-                                  setModalState(() {
-                                    submitting = true;
-                                    submitError = null;
-                                  });
-                                  try {
-                                    await ref
-                                        .read(
-                                          myCompetitionsControllerProvider
-                                              .notifier,
-                                        )
-                                        .submitRegistration(
-                                          participation: participation,
-                                          teamName: teamController.text,
-                                          title: titleController.text,
-                                          proposalUrl: linkController.text,
-                                          stage: stage,
-                                        );
-                                    if (sheetContext.mounted) {
-                                      Navigator.pop(sheetContext, true);
-                                    }
-                                  } catch (err) {
-                                    setModalState(() {
-                                      submitting = false;
-                                      submitError = err
-                                          .toString()
-                                          .replaceFirst('Exception: ', '');
-                                    });
-                                  }
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.textOnPrimary,
-                          ),
-                          child: submitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text(
-                                  'Submit Registration',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _RegisterCompetitionSheet(participation: participation),
     );
-
-    teamController.dispose();
-    titleController.dispose();
-    linkController.dispose();
 
     if (submitted == true && context.mounted) {
       ScaffoldMessenger.of(context)
@@ -665,4 +457,222 @@ class _SectionDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const Divider(height: 1, thickness: 1, color: AppColors.border);
+}
+
+class _RegisterCompetitionSheet extends ConsumerStatefulWidget {
+  const _RegisterCompetitionSheet({required this.participation});
+
+  final CompetitionParticipation participation;
+
+  @override
+  ConsumerState<_RegisterCompetitionSheet> createState() =>
+      _RegisterCompetitionSheetState();
+}
+
+class _RegisterCompetitionSheetState
+    extends ConsumerState<_RegisterCompetitionSheet> {
+  final _teamController = TextEditingController();
+  final _titleController = TextEditingController();
+  final _linkController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  String _stage = 'University';
+  bool _submitting = false;
+  String? _submitError;
+
+  @override
+  void dispose() {
+    _teamController.dispose();
+    _titleController.dispose();
+    _linkController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
+    try {
+      await ref
+          .read(myCompetitionsControllerProvider.notifier)
+          .submitRegistration(
+            participation: widget.participation,
+            teamName: _teamController.text,
+            title: _titleController.text,
+            proposalUrl: _linkController.text,
+            stage: _stage,
+          );
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _submitError = err.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Register for Competition',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.participation.title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _teamController,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Team / Participant Name',
+                  hintText: 'e.g. Tim Garuda Telkom',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final trimmed = v?.trim() ?? '';
+                  if (trimmed.isEmpty) return 'Team name is required';
+                  if (trimmed.length > 120) return 'Max 120 characters';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _titleController,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Proposal / Project Title',
+                  hintText: 'e.g. Smart Campus Energy Monitor',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final trimmed = v?.trim() ?? '';
+                  if (trimmed.isEmpty) return 'Proposal title is required';
+                  if (trimmed.length > 200) return 'Max 200 characters';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _linkController,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Proposal / Pitch Deck Link (optional)',
+                  hintText: 'https://drive.google.com/...',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final trimmed = v?.trim() ?? '';
+                  if (trimmed.isEmpty) return null;
+                  if (!trimmed.startsWith('https://') ||
+                      trimmed.contains(RegExp(r'\s'))) {
+                    return 'Link must start with https:// (no spaces)';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _stage,
+                decoration: const InputDecoration(
+                  labelText: 'Selection Stage',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'University',
+                    child: Text('University Stage'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'National',
+                    child: Text('National Stage'),
+                  ),
+                ],
+                onChanged: _submitting
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _stage = value);
+                        }
+                      },
+              ),
+              if (_submitError != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _submitError!,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: _submitting ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.textOnPrimary,
+                  ),
+                  child: _submitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Submit Registration',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
