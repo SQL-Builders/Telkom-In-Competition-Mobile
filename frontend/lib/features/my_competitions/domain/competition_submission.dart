@@ -18,6 +18,7 @@ class CompetitionSubmission {
     required this.stage,
     required this.status,
     this.proposalUrl,
+    this.extraLinks = const [],
     this.repositoryUrl,
     this.figmaUrl,
     this.demoVideoUrl,
@@ -34,6 +35,7 @@ class CompetitionSubmission {
   final String stage;
   final SubmissionStatus status;
   final String? proposalUrl;
+  final List<String> extraLinks;
   final String? repositoryUrl;
   final String? figmaUrl;
   final String? demoVideoUrl;
@@ -67,6 +69,14 @@ class CompetitionSubmission {
               .toList(growable: false)
         : const <String>[];
 
+    final rawExtraLinks = map['extra_links'];
+    final extraLinks = rawExtraLinks is List
+        ? rawExtraLinks
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+
     final rawFeedback = (map['feedback'] ?? '').toString().trim();
 
     return CompetitionSubmission(
@@ -74,9 +84,10 @@ class CompetitionSubmission {
       competitionId: (map['competition_id'] ?? '').toString(),
       teamName: (map['team_name'] ?? '').toString(),
       title: (map['title'] ?? '').toString(),
-      stage: (map['stage'] ?? 'University').toString(),
+      stage: (map['stage'] ?? 'Kampus Bandung').toString(),
       status: status,
       proposalUrl: map['proposal_url']?.toString(),
+      extraLinks: extraLinks,
       repositoryUrl: map['repository_url']?.toString(),
       figmaUrl: map['figma_url']?.toString(),
       demoVideoUrl: map['demo_video_url']?.toString(),

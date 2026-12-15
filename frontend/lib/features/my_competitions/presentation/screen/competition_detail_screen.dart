@@ -858,11 +858,11 @@ class _RegisterCompetitionSheetState
   late final TextEditingController _teamController;
   late final TextEditingController _titleController;
   late final TextEditingController _linkController;
-  late final TextEditingController _repoController;
-  late final TextEditingController _figmaController;
-  late final TextEditingController _demoController;
+  final _extraLinkInputController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   late final List<String> _members;
+  late final List<String> _extraLinks;
+  String? _extraLinkError;
   late String _stage;
   bool _submitting = false;
   String? _submitError;
@@ -879,9 +879,7 @@ class _RegisterCompetitionSheetState
     );
     _titleController = TextEditingController(text: existing?.title ?? '');
     _linkController = TextEditingController(text: existing?.proposalUrl ?? '');
-    _repoController = TextEditingController(text: existing?.repositoryUrl ?? '');
-    _figmaController = TextEditingController(text: existing?.figmaUrl ?? '');
-    _demoController = TextEditingController(text: existing?.demoVideoUrl ?? '');
+    _extraLinks = List<String>.from(existing?.extraLinks ?? const []);
     final teamExtraMembers = team != null
         ? team.members
               .where((m) => !m.isLeader)
@@ -901,23 +899,40 @@ class _RegisterCompetitionSheetState
     _teamController.dispose();
     _titleController.dispose();
     _linkController.dispose();
-    _repoController.dispose();
-    _figmaController.dispose();
-    _demoController.dispose();
+    _extraLinkInputController.dispose();
     super.dispose();
   }
 
-  String? _optionalHttpsValidator(String? v) {
-    final trimmed = v?.trim() ?? '';
-    if (trimmed.isEmpty) return null;
-    if (!trimmed.startsWith('https://') || trimmed.contains(RegExp(r'\s'))) {
-      return 'Link must start with https:// (no spaces)';
+  void _addExtraLink() {
+    final raw = _extraLinkInputController.text.trim();
+    if (raw.isEmpty) return;
+    if (_extraLinks.length >= 3) {
+      setState(() => _extraLinkError = 'Maximum 3 additional links allowed.');
+      return;
     }
-    return null;
+    if (!raw.startsWith('https://') || raw.contains(RegExp(r'\s'))) {
+      setState(
+        () => _extraLinkError = 'Link must start with https:// (no spaces)',
+      );
+      return;
+    }
+    if (_extraLinks.contains(raw)) {
+      setState(() => _extraLinkError = 'Link already added.');
+      return;
+    }
+    setState(() {
+      _extraLinks.add(raw);
+      _extraLinkInputController.clear();
+      _extraLinkError = null;
+    });
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_extraLinkInputController.text.trim().isNotEmpty) {
+      _addExtraLink();
+      if (_extraLinkError != null) return;
+    }
     setState(() {
       _submitting = true;
       _submitError = null;
@@ -932,9 +947,7 @@ class _RegisterCompetitionSheetState
           title: _titleController.text,
           teamMembers: _members,
           proposalUrl: _linkController.text,
-          repositoryUrl: _repoController.text,
-          figmaUrl: _figmaController.text,
-          demoVideoUrl: _demoController.text,
+          extraLinks: _extraLinks,
           stage: _stage,
         );
       } else {
@@ -945,9 +958,7 @@ class _RegisterCompetitionSheetState
           title: _titleController.text,
           teamMembers: _members,
           proposalUrl: _linkController.text,
-          repositoryUrl: _repoController.text,
-          figmaUrl: _figmaController.text,
-          demoVideoUrl: _demoController.text,
+          extraLinks: _extraLinks,
           stage: _stage,
         );
       }
@@ -1083,41 +1094,63 @@ class _RegisterCompetitionSheetState
                 },
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _repoController,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'GitHub Repository Link (optional)',
-                  hintText: 'https://github.com/username/repo',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _optionalHttpsValidator,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _extraLinkInputController,
+                      enabled: !_submitting && _extraLinks.length < 3,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _addExtraLink(),
+                      decoration: InputDecoration(
+                        labelText:
+                            'Link Tambahan (opsional, ${_extraLinks.length}/3)',
+                        hintText: 'https://github.com/... / figma / youtube',
+                        errorText: _extraLinkError,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: FilledButton(
+                      onPressed: (!_submitting && _extraLinks.length < 3)
+                          ? _addExtraLink
+                          : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('+ Link'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _figmaController,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Figma Prototype Link (optional)',
-                  hintText: 'https://figma.com/file/...',
-                  border: OutlineInputBorder(),
+              if (_extraLinks.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: List.generate(_extraLinks.length, (idx) {
+                    return InputChip(
+                      label: Text(
+                        _extraLinks[idx],
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      onDeleted: _submitting
+                          ? null
+                          : () => setState(() {
+                              _extraLinks.removeAt(idx);
+                              _extraLinkError = null;
+                            }),
+                    );
+                  }),
                 ),
-                validator: _optionalHttpsValidator,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _demoController,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(
-                  labelText: 'Demo Video Link (optional)',
-                  hintText: 'https://youtube.com/watch?v=...',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _optionalHttpsValidator,
-              ),
+              ],
               const SizedBox(height: 12),
               Consumer(
                 builder: (context, ref, _) {

@@ -121,6 +121,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     required String title,
     List<String> teamMembers = const [],
     required String proposalUrl,
+    List<String> extraLinks = const [],
     String? repositoryUrl,
     String? figmaUrl,
     String? demoVideoUrl,
@@ -135,6 +136,12 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
       final t = raw?.trim() ?? '';
       return t.isEmpty ? null : t;
     }
+
+    final cleanedLinks = extraLinks
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(3)
+        .toList();
 
     final response = await _auth.authorizedRequest(
       method: 'POST',
@@ -153,6 +160,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
         'student_email': '',
         'title': title.trim(),
         'proposal_url': proposalUrl.trim(),
+        'extra_links': cleanedLinks,
         'repository_url': cleanOptional(repositoryUrl),
         'figma_url': cleanOptional(figmaUrl),
         'demo_video_url': cleanOptional(demoVideoUrl),
@@ -206,6 +214,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
     required String title,
     List<String> teamMembers = const [],
     required String proposalUrl,
+    List<String> extraLinks = const [],
     String? repositoryUrl,
     String? figmaUrl,
     String? demoVideoUrl,
@@ -220,6 +229,12 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
       return t.isEmpty ? null : t;
     }
 
+    final cleanedLinks = extraLinks
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(3)
+        .toList();
+
     final response = await _auth.authorizedRequest(
       method: 'PATCH',
       uri: ApiConfig.restUri('/submissions', {'id': 'eq.$submissionId'}),
@@ -232,6 +247,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
             .toList(),
         'title': title.trim(),
         'proposal_url': proposalUrl.trim(),
+        'extra_links': cleanedLinks,
         'repository_url': cleanOptional(repositoryUrl),
         'figma_url': cleanOptional(figmaUrl),
         'demo_video_url': cleanOptional(demoVideoUrl),
