@@ -1,4 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/shared/widgets/skeleton_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,6 +69,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final notificationsAsync = ref.watch(notificationsControllerProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider);
 
@@ -77,7 +79,7 @@ class NotificationsScreen extends ConsumerWidget {
         child: Column(
           children: [
             _PageHeader(
-              title: 'Notifications',
+              title: AppStrings.t(lang, 'notif.title'),
               action: TextButton(
                 onPressed: unreadCount > 0
                     ? () => _markAllRead(context, ref)
@@ -87,7 +89,7 @@ class NotificationsScreen extends ConsumerWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('Mark all read'),
+                child: Text(AppStrings.t(lang, 'notif.mark_all')),
               ),
               trailing: _HeaderButton(
                 icon: Icons.settings_outlined,

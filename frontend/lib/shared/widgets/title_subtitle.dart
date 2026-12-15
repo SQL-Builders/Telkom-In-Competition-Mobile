@@ -1,6 +1,8 @@
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class TitleAndSubtitle extends StatelessWidget {
+class TitleAndSubtitle extends ConsumerWidget {
   const TitleAndSubtitle({
     super.key,
     required this.title,
@@ -17,7 +19,8 @@ class TitleAndSubtitle extends StatelessWidget {
   final bool showDesc;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     return Row(
       crossAxisAlignment: showDesc
           ? CrossAxisAlignment.start
@@ -52,7 +55,10 @@ class TitleAndSubtitle extends StatelessWidget {
                   ),
                 ),
         ),
-        TextButton(onPressed: onPress, child: Text(subTitle ?? 'See All')),
+        TextButton(
+          onPressed: onPress,
+          child: Text(subTitle ?? AppStrings.t(lang, 'home.see_all')),
+        ),
       ],
     );
   }

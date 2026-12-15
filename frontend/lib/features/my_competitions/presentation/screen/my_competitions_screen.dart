@@ -1,3 +1,4 @@
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/explore/data/models/competition.dart';
 import 'package:app/features/explore/presentation/widgets/competition_card.dart';
 // The MC domain reuses the name `CompetitionFormat` (individual/team); only
@@ -45,10 +46,14 @@ class _MyCompetitionsScreenState extends ConsumerState<MyCompetitionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
     final asyncParticipations = ref.watch(myCompetitionsControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('My Competitions')),
+      appBar: AppBar(
+        centerTitle: true,
+        title: Text(AppStrings.t(lang, 'my_comp.title')),
+      ),
       body: SafeArea(
         child: asyncParticipations.when(
           loading: () => const Center(child: CircularProgressIndicator()),

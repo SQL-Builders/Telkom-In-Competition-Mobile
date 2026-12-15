@@ -1,4 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/my_competitions/domain/competition_participation.dart';
 import 'package:app/features/my_competitions/presentation/providers/my_competitions_providers.dart';
@@ -8,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class MyCompetitionTeamCard extends StatelessWidget {
+class MyCompetitionTeamCard extends ConsumerWidget {
   const MyCompetitionTeamCard({
     super.key,
     required this.team,
@@ -25,7 +26,8 @@ class MyCompetitionTeamCard extends StatelessWidget {
   final VoidCallback? onViewIncoming;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     final members = team.members;
     return Container(
       width: double.infinity,
@@ -61,7 +63,9 @@ class MyCompetitionTeamCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isLeader ? 'Leader' : 'Member',
+                  isLeader
+                      ? AppStrings.t(lang, 'team.leader')
+                      : AppStrings.t(lang, 'team.member'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -87,9 +91,9 @@ class MyCompetitionTeamCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Text(
-                      'Invite Code: ',
-                      style: TextStyle(
+                    Text(
+                      '${AppStrings.t(lang, 'team.invite_code')}: ',
+                      style: const TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textSecondary,
                       ),
@@ -110,9 +114,9 @@ class MyCompetitionTeamCard extends StatelessWidget {
                       color: AppColors.primary,
                     ),
                     const SizedBox(width: 4),
-                    const Text(
-                      'Copy',
-                      style: TextStyle(
+                    Text(
+                      AppStrings.t(lang, 'team.copy'),
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
@@ -125,7 +129,7 @@ class MyCompetitionTeamCard extends StatelessWidget {
             const SizedBox(height: 10),
           ],
           Text(
-            'Members (${team.currentMembers}/${team.maxMembers})',
+            '${AppStrings.t(lang, 'team.members')} (${team.currentMembers}/${team.maxMembers})',
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -186,7 +190,7 @@ class MyCompetitionTeamCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onOpenRecruitment,
                   icon: const Icon(Icons.person_search_rounded, size: 17),
-                  label: const Text('Find Members (Post to Team Finder)'),
+                  label: Text(AppStrings.t(lang, 'team.find_members')),
                 ),
               )
             else if (team.isRecruiting && onViewIncoming != null)
@@ -195,7 +199,7 @@ class MyCompetitionTeamCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onViewIncoming,
                   icon: const Icon(Icons.inbox_rounded, size: 17),
-                  label: const Text('Recruiting Active · View Requests'),
+                  label: Text(AppStrings.t(lang, 'team.recruiting_active')),
                 ),
               ),
           ],
@@ -352,6 +356,7 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -376,14 +381,14 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
             ),
             const SizedBox(height: 14),
             Text(
-              'Register Team',
+              AppStrings.t(lang, 'team.register_title'),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              '${widget.participation.title} · Max ${widget.maxTeamMembers} members',
+              '${widget.participation.title} · Max ${widget.maxTeamMembers} ${AppStrings.t(lang, 'team.members').toLowerCase()}',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
@@ -396,9 +401,9 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
               unselectedLabelColor: AppColors.textSecondary,
               indicatorColor: AppColors.primary,
               onTap: (_) => setState(() => _error = null),
-              tabs: const [
-                Tab(text: 'Create Team'),
-                Tab(text: 'Join with Code'),
+              tabs: [
+                Tab(text: AppStrings.t(lang, 'team.create_tab')),
+                Tab(text: AppStrings.t(lang, 'team.join_tab')),
               ],
             ),
             const SizedBox(height: 14),
@@ -413,10 +418,10 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
                       children: [
                         TextFormField(
                           controller: _teamNameCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Team Name',
+                          decoration: InputDecoration(
+                            labelText: AppStrings.t(lang, 'team.name_label'),
                             hintText: 'e.g. Tim Garuda Telkom',
-                            border: OutlineInputBorder(),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (v) {
                             final t = v?.trim() ?? '';
@@ -431,16 +436,16 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
                             contentPadding: EdgeInsets.zero,
                             value: _publishToTeamFinder,
                             activeThumbColor: AppColors.primary,
-                            title: const Text(
-                              'Also post to Team Finder',
-                              style: TextStyle(
+                            title: Text(
+                              AppStrings.t(lang, 'team.also_post'),
+                              style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            subtitle: const Text(
-                              'Let other students discover your team and request to join',
-                              style: TextStyle(fontSize: 12),
+                            subtitle: Text(
+                              AppStrings.t(lang, 'team.also_post_sub'),
+                              style: const TextStyle(fontSize: 12),
                             ),
                             onChanged: _submitting
                                 ? null
@@ -499,9 +504,9 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text(
-                                  'Create Team & Get Invite Code',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                              : Text(
+                                  AppStrings.t(lang, 'team.create_btn'),
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
                         ),
                       ],
@@ -522,10 +527,10 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
                             RegExp(r'[a-zA-Z0-9]'),
                           ),
                         ],
-                        decoration: const InputDecoration(
-                          labelText: 'Team Invite Code',
+                        decoration: InputDecoration(
+                          labelText: AppStrings.t(lang, 'team.code_label'),
                           hintText: 'e.g. A1B2C3',
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (v) => (v?.trim().isEmpty ?? true)
                             ? 'Enter the invite code from your team leader'
@@ -559,9 +564,9 @@ class _TeamRegistrationSheetState extends ConsumerState<TeamRegistrationSheet>
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text(
-                                'Join Team Now',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                            : Text(
+                                AppStrings.t(lang, 'team.join_btn'),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                       ),
                     ],
@@ -641,6 +646,7 @@ class _PublishRecruitmentSheetState
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -655,14 +661,14 @@ class _PublishRecruitmentSheetState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Find Members on Team Finder',
+              AppStrings.t(lang, 'team.publish_title'),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              '${widget.team.teamName} (${widget.team.currentMembers}/${widget.team.maxMembers} members)',
+              '${widget.team.teamName} (${widget.team.currentMembers}/${widget.team.maxMembers} ${AppStrings.t(lang, 'team.members').toLowerCase()})',
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
@@ -671,9 +677,9 @@ class _PublishRecruitmentSheetState
             const SizedBox(height: 14),
             TextFormField(
               controller: _rolesCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Needed Roles (comma separated)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppStrings.t(lang, 'team.needed_roles'),
+                border: const OutlineInputBorder(),
               ),
               validator: (v) =>
                   (v?.trim().isEmpty ?? true) ? 'Enter at least 1 role' : null,
@@ -683,9 +689,9 @@ class _PublishRecruitmentSheetState
               controller: _descCtrl,
               maxLines: 3,
               maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Description for Applicants',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppStrings.t(lang, 'team.short_desc'),
+                border: const OutlineInputBorder(),
               ),
               validator: (v) => (v?.trim().isEmpty ?? true)
                   ? 'Enter a short description'
@@ -719,9 +725,9 @@ class _PublishRecruitmentSheetState
                         color: Colors.white,
                       ),
                     )
-                  : const Text(
-                      'Publish to Team Finder',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                  : Text(
+                      AppStrings.t(lang, 'team.publish_btn'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
             ),
           ],

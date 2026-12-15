@@ -94,6 +94,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _openSettingsSheet() {
     final hasSession = AuthSessionService.instance.hasActiveSession;
+    final lang = ref.read(appLocaleProvider);
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -107,11 +108,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Icons.notifications_outlined,
                   color: AppColors.primary,
                 ),
-                title: const Text(
-                  'Notification Settings',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  AppStrings.t(lang, 'profile.notif_settings'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text('Manage deadline and reminder alerts'),
+                subtitle: Text(AppStrings.t(lang, 'profile.notif_settings_sub')),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
@@ -119,7 +120,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   if (router != null) {
                     context.push('/notification-settings');
                   } else {
-                    _showComingSoonSnackBar('Notification Settings');
+                    _showComingSoonSnackBar(
+                      AppStrings.t(lang, 'profile.notif_settings'),
+                    );
                   }
                 },
               ),
@@ -130,9 +133,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Icons.logout_rounded,
                     color: AppColors.error,
                   ),
-                  title: const Text(
-                    'Sign Out',
-                    style: TextStyle(
+                  title: Text(
+                    AppStrings.t(lang, 'profile.sign_out'),
+                    style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       color: AppColors.error,
                     ),
@@ -217,38 +220,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       ProfileMenuItemData(
         icon: Icons.edit_outlined,
-        title: 'Edit Profile',
-        subtitle: 'Update your personal information',
+        title: AppStrings.t(lang, 'profile.edit'),
+        subtitle: AppStrings.t(lang, 'profile.edit_sub'),
         onTap: _openEditProfile,
       ),
       ProfileMenuItemData(
         icon: Icons.auto_awesome_outlined,
-        title: 'Interests & Skills',
-        subtitle: 'Personalize your recommendations',
+        title: AppStrings.t(lang, 'profile.interests'),
+        subtitle: AppStrings.t(lang, 'profile.interests_sub'),
         onTap: _openInterestsSkills,
       ),
       ProfileMenuItemData(
         icon: Icons.history_rounded,
-        title: 'Competition History',
-        subtitle: 'Review your participation journey',
+        title: AppStrings.t(lang, 'profile.history'),
+        subtitle: AppStrings.t(lang, 'profile.history_sub'),
         onTap: _openCompetitionHistory,
       ),
       ProfileMenuItemData(
         icon: Icons.workspace_premium_outlined,
-        title: 'Achievements',
-        subtitle: 'Awards and competition results',
+        title: AppStrings.t(lang, 'profile.achievements'),
+        subtitle: AppStrings.t(lang, 'profile.achievements_sub'),
         onTap: _openAchievements,
       ),
       ProfileMenuItemData(
         icon: Icons.settings_outlined,
-        title: 'Settings',
-        subtitle: 'Account and app preferences',
+        title: AppStrings.t(lang, 'profile.settings'),
+        subtitle: AppStrings.t(lang, 'profile.settings_sub'),
         onTap: _openSettingsSheet,
       ),
       ProfileMenuItemData(
         icon: Icons.person_outline_rounded,
-        title: 'Team Finder · Future',
-        subtitle: 'Find teammates with complementary skills',
+        title: AppStrings.t(lang, 'profile.team_finder'),
+        subtitle: AppStrings.t(lang, 'profile.team_finder_sub'),
         onTap: _openTeamFinder,
       ),
     ];

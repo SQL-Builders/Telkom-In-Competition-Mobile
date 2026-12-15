@@ -626,7 +626,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const SizedBox(height: 12),
 
                             TitleAndSubtitle(
-                              title: 'Explore by Category',
+                              title: lang == AppLanguage.id
+                                  ? 'Jelajah Kategori'
+                                  : 'Explore by Category',
                               onPress: () {
                                 context.go('/explore');
                               },
@@ -639,9 +641,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const SizedBox(height: 12),
 
                             TitleAndSubtitle(
-                              title: 'Recommended For You',
+                              title: AppStrings.t(lang, 'home.recommended'),
                               showDesc: true,
-                              desc: 'Opportunities worth exploring',
+                              desc: lang == AppLanguage.id
+                                  ? 'Peluang menarik untuk diikuti'
+                                  : 'Opportunities worth exploring',
                               onPress: () {
                                 context.go('/explore');
                               },

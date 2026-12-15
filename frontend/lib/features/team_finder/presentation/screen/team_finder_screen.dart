@@ -1,4 +1,5 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,6 +77,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   void _openCreateTeamSheet() {
+    final lang = ref.read(appLocaleProvider);
     final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final compCtrl = TextEditingController(text: widget.initialQuery ?? '');
@@ -104,9 +106,9 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Create Team Post',
-                    style: TextStyle(
+                  Text(
+                    AppStrings.t(lang, 'tf.create_post'),
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppColors.ink,
@@ -264,7 +266,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Publish Team Post'),
+                        : Text(AppStrings.t(lang, 'tf.publish_post')),
                   ),
                 ],
               ),
@@ -281,6 +283,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   void _openApplySheet(TeamPost team) {
+    final lang = ref.read(appLocaleProvider);
     final formKey = GlobalKey<FormState>();
     final msgCtrl = TextEditingController();
     final waCtrl = TextEditingController();
@@ -385,10 +388,10 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                   TextFormField(
                     controller: waCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'WhatsApp Number (optional)',
-                      hintText: 'e.g. 081234567890 or +6281234567890',
-                      prefixIcon: Icon(Icons.chat_outlined, size: 20),
+                    decoration: InputDecoration(
+                      labelText: AppStrings.t(lang, 'tf.wa_label'),
+                      hintText: AppStrings.t(lang, 'tf.wa_hint'),
+                      prefixIcon: const Icon(Icons.chat_outlined, size: 20),
                     ),
                     validator: (v) {
                       final clean = (v ?? '').replaceAll(RegExp(r'[\s\-]+'), '');
@@ -491,7 +494,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Send Join Request'),
+                        : Text(AppStrings.t(lang, 'tf.send_request')),
                   ),
                 ],
               ),
@@ -507,6 +510,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   void _openApplicantProfileSheet(TeamJoinRequest request, String teamName) {
+    final lang = ref.read(appLocaleProvider);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -755,7 +759,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                           Navigator.of(sheetContext).pop();
                           _openReviewDialog(request, accept: false);
                         },
-                        child: const Text('Decline'),
+                        child: Text(AppStrings.t(lang, 'tf.decline')),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -765,7 +769,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                           Navigator.of(sheetContext).pop();
                           _openReviewDialog(request, accept: true);
                         },
-                        child: const Text('Accept'),
+                        child: Text(AppStrings.t(lang, 'tf.accept')),
                       ),
                     ),
                   ],
@@ -844,6 +848,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(appLocaleProvider);
     final asyncData = ref.watch(teamFinderProvider);
     final pendingIncoming = asyncData.valueOrNull?.pendingIncomingCount ?? 0;
 
@@ -853,9 +858,9 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
         backgroundColor: AppColors.surface,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'Team Finder',
-          style: TextStyle(
+        title: Text(
+          AppStrings.t(lang, 'tf.title'),
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -865,9 +870,9 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
           TextButton.icon(
             onPressed: _openCreateTeamSheet,
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text(
-              'Create',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            label: Text(
+              AppStrings.t(lang, 'tf.create'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 6),
@@ -882,12 +887,12 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
             fontWeight: FontWeight.w700,
           ),
           tabs: [
-            const Tab(text: 'Discover'),
+            Tab(text: AppStrings.t(lang, 'tf.discover')),
             Tab(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Incoming'),
+                  Text(AppStrings.t(lang, 'tf.incoming')),
                   if (pendingIncoming > 0) ...[
                     const SizedBox(width: 6),
                     Container(
@@ -912,7 +917,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                 ],
               ),
             ),
-            const Tab(text: 'My Requests'),
+            Tab(text: AppStrings.t(lang, 'tf.my_requests')),
           ],
         ),
       ),
@@ -955,6 +960,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   Widget _buildDiscoverTab(TeamFinderData data) {
+    final lang = ref.watch(appLocaleProvider);
     final teams = _filterTeams(data.recruitingTeams);
     final currentUid = data.currentUserId;
 
@@ -969,7 +975,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Search teams, competitions, or roles...',
+                  hintText: AppStrings.t(lang, 'tf.search_hint'),
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -1040,20 +1046,20 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                         color: AppColors.muted,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'No teams yet',
+                      Text(
+                        AppStrings.t(lang, 'tf.no_teams'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: AppColors.ink,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Be the first to publish a team post for your competition.',
+                      Text(
+                        AppStrings.t(lang, 'tf.no_teams_desc'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13.5,
                           color: AppColors.textSecondary,
                         ),
@@ -1063,7 +1069,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                         child: FilledButton.icon(
                           onPressed: _openCreateTeamSheet,
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Create Team Post'),
+                          label: Text(AppStrings.t(lang, 'tf.create_post')),
                         ),
                       ),
                     ],
@@ -1093,6 +1099,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   Widget _buildIncomingTab(TeamFinderData data) {
+    final lang = ref.watch(appLocaleProvider);
     final incoming = data.incomingRequests;
     final teamsById = data.teamsById;
 
@@ -1100,26 +1107,26 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
       onRefresh: () => ref.read(teamFinderProvider.notifier).refresh(),
       child: incoming.isEmpty
           ? ListView(
-              children: const [
-                SizedBox(height: 100),
-                Icon(Icons.inbox_outlined, size: 48, color: AppColors.muted),
-                SizedBox(height: 12),
+              children: [
+                const SizedBox(height: 100),
+                const Icon(Icons.inbox_outlined, size: 48, color: AppColors.muted),
+                const SizedBox(height: 12),
                 Text(
-                  'No incoming requests yet',
+                  AppStrings.t(lang, 'tf.no_incoming'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
                   child: Text(
-                    'When other students apply to join your team, their pitch and portfolio links will appear here.',
+                    AppStrings.t(lang, 'tf.no_incoming_desc'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 13.5,
                       color: AppColors.textSecondary,
                     ),
@@ -1156,6 +1163,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   Widget _buildMyRequestsTab(TeamFinderData data) {
+    final lang = ref.watch(appLocaleProvider);
     final mine = data.myRequests;
     final teamsById = data.teamsById;
 
@@ -1163,24 +1171,24 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
       onRefresh: () => ref.read(teamFinderProvider.notifier).refresh(),
       child: mine.isEmpty
           ? ListView(
-              children: const [
-                SizedBox(height: 100),
-                Icon(Icons.send_outlined, size: 48, color: AppColors.muted),
-                SizedBox(height: 12),
+              children: [
+                const SizedBox(height: 100),
+                const Icon(Icons.send_outlined, size: 48, color: AppColors.muted),
+                const SizedBox(height: 12),
                 Text(
-                  'No join requests sent',
+                  AppStrings.t(lang, 'tf.no_requests'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
-                  'Apply to a team in Discover to track your status here.',
+                  AppStrings.t(lang, 'tf.no_requests_desc'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13.5,
                     color: AppColors.textSecondary,
                   ),
@@ -1553,37 +1561,47 @@ class _IncomingRequestCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: onViewProfile,
-              icon: const Icon(Icons.person_search_rounded, size: 16),
-              label: const Text('View Applicant Profile'),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                foregroundColor: AppColors.primary,
-              ),
-            ),
+          Consumer(
+            builder: (context, ref, _) {
+              final lang = ref.watch(appLocaleProvider);
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onViewProfile,
+                  icon: const Icon(Icons.person_search_rounded, size: 16),
+                  label: Text(AppStrings.t(lang, 'tf.view_profile')),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.primary,
+                  ),
+                ),
+              );
+            },
           ),
           if (request.status == JoinRequestStatus.pending) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onDecline,
-                    child: const Text('Decline'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: onAccept,
-                    child: const Text('Accept'),
-                  ),
-                ),
-              ],
+            Consumer(
+              builder: (context, ref, _) {
+                final lang = ref.watch(appLocaleProvider);
+                return Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: onDecline,
+                        child: Text(AppStrings.t(lang, 'tf.decline')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: onAccept,
+                        child: Text(AppStrings.t(lang, 'tf.accept')),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ],
@@ -1672,12 +1690,17 @@ class _MyRequestCard extends StatelessWidget {
           ],
           if (onCancel != null) ...[
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: onCancel,
-                child: const Text('Cancel Request'),
-              ),
+            Consumer(
+              builder: (context, ref, _) {
+                final lang = ref.watch(appLocaleProvider);
+                return Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onCancel,
+                    child: Text(AppStrings.t(lang, 'tf.cancel_request')),
+                  ),
+                );
+              },
             ),
           ],
         ],

@@ -1,3 +1,4 @@
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/calender/domain/entities/calender_event.dart';
 import 'package:app/features/calender/presentation/widgets/calender_competition_card.dart';
 import 'package:app/features/calender/presentation/widgets/calender_legend.dart';
@@ -145,10 +146,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Filter Competitions',
-                            style: TextStyle(
+                            AppStrings.t(ref.read(appLocaleProvider), 'calendar.filter_title'),
+                            style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF20232B),
@@ -166,17 +167,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFFE31837),
                           ),
-                          child: const Text(
-                            'Reset',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          child: Text(
+                            AppStrings.t(ref.read(appLocaleProvider), 'calendar.reset'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Category',
-                      style: TextStyle(
+                    Text(
+                      AppStrings.t(ref.read(appLocaleProvider), 'calendar.category'),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF20232B),
@@ -197,9 +198,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Format',
-                      style: TextStyle(
+                    Text(
+                      AppStrings.t(ref.read(appLocaleProvider), 'calendar.format'),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF20232B),
@@ -211,7 +212,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       runSpacing: 8,
                       children: [
                         _buildFilterChip(
-                          label: 'All Formats',
+                          label: AppStrings.t(ref.read(appLocaleProvider), 'calendar.all_formats'),
                           selected: tempFormat == null,
                           onTap: () => setModalState(() => tempFormat = null),
                         ),
@@ -229,17 +230,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       activeThumbColor: const Color(0xFFE31837),
-                      title: const Text(
-                        'Saved competitions only',
-                        style: TextStyle(
+                      title: Text(
+                        AppStrings.t(ref.read(appLocaleProvider), 'calendar.saved_only'),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF20232B),
                         ),
                       ),
-                      subtitle: const Text(
-                        'Only show bookmarked deadlines on the calendar',
-                        style: TextStyle(
+                      subtitle: Text(
+                        AppStrings.t(ref.read(appLocaleProvider), 'calendar.saved_only_desc'),
+                        style: const TextStyle(
                           fontSize: 11,
                           color: Color(0xFF858991),
                         ),
@@ -269,9 +270,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          'Apply Filters',
-                          style: TextStyle(
+                        child: Text(
+                          AppStrings.t(ref.read(appLocaleProvider), 'calendar.apply'),
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),
@@ -423,10 +424,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Competition Calendar',
-            style: TextStyle(
+            AppStrings.t(ref.watch(appLocaleProvider), 'calendar.title'),
+            style: const TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
               color: Color(0xFF20232B),
@@ -587,9 +588,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Competition Schedule',
-                style: TextStyle(
+              Text(
+                AppStrings.t(ref.watch(appLocaleProvider), 'calendar.schedule'),
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF20232B),
@@ -610,7 +611,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            '$eventCount Events',
+            '$eventCount ${AppStrings.t(ref.watch(appLocaleProvider), 'calendar.events')}',
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -645,8 +646,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           const SizedBox(height: 12),
           Text(
             hasFilters
-                ? 'No matching competitions'
-                : 'No competitions scheduled',
+                ? AppStrings.t(ref.watch(appLocaleProvider), 'calendar.empty_filtered_title')
+                : AppStrings.t(ref.watch(appLocaleProvider), 'calendar.empty_title'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14,
@@ -657,8 +658,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           const SizedBox(height: 6),
           Text(
             hasFilters
-                ? 'Try clearing or changing your active filters.'
-                : 'There are no deadlines on this date.',
+                ? AppStrings.t(ref.watch(appLocaleProvider), 'calendar.empty_filtered_desc')
+                : AppStrings.t(ref.watch(appLocaleProvider), 'calendar.empty_desc'),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: Color(0xFF858991)),
           ),
@@ -673,9 +674,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Text(
-                'Reset Filters',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                AppStrings.t(ref.watch(appLocaleProvider), 'calendar.reset_btn'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],

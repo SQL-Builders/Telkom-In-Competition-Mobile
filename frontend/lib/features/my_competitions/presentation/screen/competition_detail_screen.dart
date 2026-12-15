@@ -143,9 +143,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
                   )
                 : null;
           } else if (isTeamLeader) {
-            registerLabel = lang == AppLanguage.id
-                ? 'Submit Proposal'
-                : 'Submit Proposal';
+            registerLabel = AppStrings.t(lang, 'detail.submit_proposal');
             registerColor = AppColors.primary;
             onRegister = registrationStatus == RegistrationStatus.open
                 ? () => _openRegisterSheet(
@@ -156,9 +154,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
                   )
                 : null;
           } else {
-            registerLabel = lang == AppLanguage.id
-                ? 'Menunggu Ketua Submit'
-                : 'Waiting Leader to Submit';
+            registerLabel = AppStrings.t(lang, 'detail.wait_leader_submit');
             registerColor = const Color(0xFF64748B);
             onRegister = null;
           }
@@ -175,9 +171,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
             case SubmissionStatus.revision:
               registerLabel = isTeamLeader
                   ? AppStrings.t(lang, 'detail.sub_revision')
-                  : (lang == AppLanguage.id
-                        ? 'Menunggu Revisi Ketua'
-                        : 'Waiting Leader Revision');
+                  : AppStrings.t(lang, 'detail.wait_leader_revise');
               registerColor = const Color(0xFFEA580C);
               onRegister = isTeamLeader
                   ? () => _openRegisterSheet(
@@ -1043,10 +1037,10 @@ class _RegisterCompetitionSheetState
               TextFormField(
                 controller: _teamController,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Team / Participant Name',
+                decoration: InputDecoration(
+                  labelText: AppStrings.t(lang, 'detail.team_name'),
                   hintText: 'e.g. Tim Garuda Telkom',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final trimmed = v?.trim() ?? '';
@@ -1059,10 +1053,10 @@ class _RegisterCompetitionSheetState
               TextFormField(
                 controller: _titleController,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Proposal / Project Title',
+                decoration: InputDecoration(
+                  labelText: AppStrings.t(lang, 'detail.proposal_title'),
                   hintText: 'e.g. Smart Campus Energy Monitor',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final trimmed = v?.trim() ?? '';
@@ -1076,10 +1070,10 @@ class _RegisterCompetitionSheetState
                 controller: _linkController,
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Google Drive Proposal Link *',
+                decoration: InputDecoration(
+                  labelText: AppStrings.t(lang, 'detail.drive_link'),
                   hintText: 'https://drive.google.com/file/d/...',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final trimmed = v?.trim() ?? '';
@@ -1106,7 +1100,7 @@ class _RegisterCompetitionSheetState
                       onSubmitted: (_) => _addExtraLink(),
                       decoration: InputDecoration(
                         labelText:
-                            'Link Tambahan (opsional, ${_extraLinks.length}/3)',
+                            '${AppStrings.t(lang, 'detail.extra_link')} (${_extraLinks.length}/3)',
                         hintText: 'https://github.com/... / figma / youtube',
                         errorText: _extraLinkError,
                         border: const OutlineInputBorder(),
@@ -1124,7 +1118,7 @@ class _RegisterCompetitionSheetState
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text('+ Link'),
+                      child: Text(AppStrings.t(lang, 'detail.add_link')),
                     ),
                   ),
                 ],

@@ -57,7 +57,7 @@ void main() {
     expect(find.text('Awards and competition results'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Account and app preferences'), findsOneWidget);
-    expect(find.text('Team Finder · Future'), findsOneWidget);
+    expect(find.text('Team Finder'), findsOneWidget);
     expect(
       find.text('Find teammates with complementary skills'),
       findsOneWidget,
