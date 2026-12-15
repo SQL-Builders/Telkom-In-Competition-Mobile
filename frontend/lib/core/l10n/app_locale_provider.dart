@@ -190,6 +190,21 @@ class AppStrings {
     'team.recruiting_active': 'Recruiting Active · View Requests',
     'team.publish_title': 'Find Members on Team Finder',
     'team.publish_btn': 'Publish to Team Finder',
+
+    // Find Your Team section (Competition Detail)
+    'fyt.title': 'Find Your Team',
+    'fyt.subtitle':
+        'Find participants with complementary skills or join a team that is recruiting.',
+    'fyt.find_teammates': 'Find Teammates',
+    'fyt.create_team': 'Create Team',
+    'fyt.empty': 'No team previews available yet.',
+    'fyt.led_by': 'Led by',
+    'fyt.open': 'Open',
+    'fyt.full': 'Full',
+    'fyt.needs': 'Needs',
+    'fyt.complete': 'Team complete',
+    'fyt.view_team': 'View Team',
+    'fyt.request_join': 'Request to Join',
   };
 
   static const Map<String, String> _id = {
@@ -332,5 +347,20 @@ class AppStrings {
     'team.recruiting_active': 'Rekrutmen Aktif · Lihat Pengajuan',
     'team.publish_title': 'Cari Anggota di Cari Tim',
     'team.publish_btn': 'Publikasikan ke Cari Tim',
+
+    // Find Your Team section (Competition Detail)
+    'fyt.title': 'Cari Tim',
+    'fyt.subtitle':
+        'Temukan peserta dengan keahlian yang saling melengkapi atau bergabung dengan tim yang sedang mencari anggota.',
+    'fyt.find_teammates': 'Cari Rekan Tim',
+    'fyt.create_team': 'Buat Tim',
+    'fyt.empty': 'Belum ada pratinjau tim yang tersedia.',
+    'fyt.led_by': 'Ketua:',
+    'fyt.open': 'Terbuka',
+    'fyt.full': 'Penuh',
+    'fyt.needs': 'Butuh',
+    'fyt.complete': 'Tim penuh',
+    'fyt.view_team': 'Lihat Tim',
+    'fyt.request_join': 'Ajukan Gabung',
   };
 }

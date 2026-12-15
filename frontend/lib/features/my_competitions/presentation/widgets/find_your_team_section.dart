@@ -1,13 +1,11 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/features/my_competitions/domain/team_preview.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Find Your Team section of the Competition Detail screen (spec §14).
-///
-/// Team previews are static, informational content for the MVP: every action
-/// button (section level and card level) only invokes [onActionTap], and the
-/// screen owns the "not available yet" feedback.
-class FindYourTeamSection extends StatelessWidget {
+/// Find Your Team section of the Competition Detail screen.
+class FindYourTeamSection extends ConsumerWidget {
   const FindYourTeamSection({
     super.key,
     required this.teams,
@@ -18,46 +16,30 @@ class FindYourTeamSection extends StatelessWidget {
   final List<TeamPreview> teams;
 
   /// Called when any action button is tapped; the screen decides how to
-  /// surface the feedback.
+  /// handle navigation or feedback.
   final VoidCallback onActionTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLocaleProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Find Your Team',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'fyt.title'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Find participants with complementary skills or join a team that is recruiting.',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'fyt.subtitle'),
+          style: const TextStyle(
             fontSize: 13,
             color: AppColors.textSecondary,
             height: 1.45,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Text(
-            'FUTURE FEATURE — NOT REQUIRED FOR MVP',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: AppColors.primary,
-              letterSpacing: 0.5,
-            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -76,7 +58,7 @@ class FindYourTeamSection extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Text('Find Teammates'),
+                child: Text(AppStrings.t(lang, 'fyt.find_teammates')),
               ),
             ),
             const SizedBox(width: 12),
@@ -95,32 +77,40 @@ class FindYourTeamSection extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: const Text('Create Team'),
+                child: Text(AppStrings.t(lang, 'fyt.create_team')),
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
         if (teams.isEmpty)
-          const Text(
-            'No team previews available yet.',
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          Text(
+            AppStrings.t(lang, 'fyt.empty'),
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
           )
         else
           for (var index = 0; index < teams.length; index++) ...[
             if (index > 0) const SizedBox(height: 10),
-            _TeamPreviewCard(team: teams[index], onActionTap: onActionTap),
+            _TeamPreviewCard(
+              team: teams[index],
+              lang: lang,
+              onActionTap: onActionTap,
+            ),
           ],
       ],
     );
   }
 }
 
-/// White team preview card with avatar, skills, member count and MVP actions.
 class _TeamPreviewCard extends StatelessWidget {
-  const _TeamPreviewCard({required this.team, required this.onActionTap});
+  const _TeamPreviewCard({
+    required this.team,
+    required this.lang,
+    required this.onActionTap,
+  });
 
   final TeamPreview team;
+  final AppLanguage lang;
   final VoidCallback onActionTap;
 
   @override
@@ -171,7 +161,7 @@ class _TeamPreviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Led by ${team.leaderName}',
+                      '${AppStrings.t(lang, 'fyt.led_by')} ${team.leaderName}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
@@ -193,7 +183,9 @@ class _TeamPreviewCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  isFull ? 'Full' : 'Open',
+                  isFull
+                      ? AppStrings.t(lang, 'fyt.full')
+                      : AppStrings.t(lang, 'fyt.open'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -242,7 +234,7 @@ class _TeamPreviewCard extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Text(
-            '${team.memberCount}/${team.maxMembers} members',
+            '${team.memberCount}/${team.maxMembers} ${AppStrings.t(lang, 'team.members').toLowerCase()}',
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -252,7 +244,7 @@ class _TeamPreviewCard extends StatelessWidget {
           if (!isFull && needs != null) ...[
             const SizedBox(height: 4),
             Text(
-              'Needs: $needs',
+              '${AppStrings.t(lang, 'fyt.needs')}: $needs',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -261,9 +253,9 @@ class _TeamPreviewCard extends StatelessWidget {
             ),
           ] else if (isFull) ...[
             const SizedBox(height: 4),
-            const Text(
-              'Team complete',
-              style: TextStyle(
+            Text(
+              AppStrings.t(lang, 'fyt.complete'),
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: AppColors.textSecondary,
@@ -286,7 +278,7 @@ class _TeamPreviewCard extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  child: const Text('View Team'),
+                  child: Text(AppStrings.t(lang, 'fyt.view_team')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -306,7 +298,7 @@ class _TeamPreviewCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: const Text('Request to Join'),
+                    child: Text(AppStrings.t(lang, 'fyt.request_join')),
                   ),
                 ),
             ],

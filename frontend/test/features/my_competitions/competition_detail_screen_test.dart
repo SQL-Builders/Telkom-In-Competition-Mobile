@@ -1454,7 +1454,7 @@ void main() {
         of: section,
         matching: find.text('FUTURE FEATURE — NOT REQUIRED FOR MVP'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.descendant(of: section, matching: find.text('Find Teammates')),
