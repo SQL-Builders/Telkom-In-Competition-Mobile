@@ -116,6 +116,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
 
   Future<void> submitRegistration({
     required String competitionId,
+    String? teamId,
     required String teamName,
     required String title,
     List<String> teamMembers = const [],
@@ -134,6 +135,7 @@ class PostgrestMyCompetitionsRepository implements MyCompetitionsRepository {
       headers: const {'Prefer': 'return=representation'},
       body: {
         'competition_id': competitionId,
+        if (teamId != null && teamId.isNotEmpty) 'team_id': teamId,
         'user_id': userId,
         'team_name': teamName.trim(),
         'team_members': teamMembers

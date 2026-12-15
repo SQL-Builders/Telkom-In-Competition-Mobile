@@ -283,6 +283,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   void _openApplySheet(TeamPost team) {
     final formKey = GlobalKey<FormState>();
     final msgCtrl = TextEditingController();
+    final waCtrl = TextEditingController();
     final linkCtrl = TextEditingController();
     var selectedRole = team.neededRoles.isNotEmpty
         ? team.neededRoles.first
@@ -381,6 +382,24 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                         : null,
                   ),
                   const SizedBox(height: 12),
+                  TextFormField(
+                    controller: waCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'WhatsApp Number (optional)',
+                      hintText: 'e.g. 081234567890 or +6281234567890',
+                      prefixIcon: Icon(Icons.chat_outlined, size: 20),
+                    ),
+                    validator: (v) {
+                      final clean = (v ?? '').replaceAll(RegExp(r'[\s\-]+'), '');
+                      if (clean.isEmpty) return null;
+                      if (!RegExp(r'^\+?[0-9]{8,16}$').hasMatch(clean)) {
+                        return 'Enter a valid WhatsApp number (8-16 digits)';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -444,6 +463,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                                     teamId: team.id,
                                     appliedRole: selectedRole,
                                     message: msgCtrl.text,
+                                    whatsappNumber: waCtrl.text,
                                     portfolioLinks: links,
                                   );
                               if (sheetContext.mounted) {
@@ -481,8 +501,281 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
       ),
     ).whenComplete(() {
       msgCtrl.dispose();
+      waCtrl.dispose();
       linkCtrl.dispose();
     });
+  }
+
+  void _openApplicantProfileSheet(TeamJoinRequest request, String teamName) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: const Color(0xFFFFE8ED),
+                    child: Text(
+                      request.applicantName.isNotEmpty
+                          ? request.applicantName[0].toUpperCase()
+                          : 'S',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          request.applicantName,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          request.applicantMajor.isNotEmpty
+                              ? '${request.applicantMajor} · ${request.applicantUniversity}'
+                              : request.applicantUniversity,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (request.applicantBio.trim().isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  request.applicantBio,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.ink,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Text(
+                'Applying to $teamName as ${request.appliedRole}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  request.message,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.ink,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+              if (request.whatsappNumber.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(
+                      ClipboardData(text: request.whatsappNumber),
+                    );
+                    _showSnack('WhatsApp copied: ${request.whatsappNumber}');
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.chat_rounded,
+                          size: 18,
+                          color: Color(0xFF15803D),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'WhatsApp: ${request.whatsappNumber}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.copy_rounded,
+                          size: 16,
+                          color: Color(0xFF15803D),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (request.applicantSkills.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Skills',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final skill in request.applicantSkills)
+                      Chip(
+                        label: Text(skill, style: const TextStyle(fontSize: 12)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ],
+              if (request.applicantInterests.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'Interests',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final item in request.applicantInterests)
+                      Chip(
+                        label: Text(item, style: const TextStyle(fontSize: 12)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ],
+              if (request.portfolioLinks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Portfolio Links',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final url in request.portfolioLinks)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.link_rounded,
+                      color: AppColors.primary,
+                      size: 18,
+                    ),
+                    title: Text(
+                      url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.copy_rounded, size: 16),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: url));
+                      _showSnack('Link copied: $url');
+                    },
+                  ),
+              ],
+              if (request.status == JoinRequestStatus.pending) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _openReviewDialog(request, accept: false);
+                        },
+                        child: const Text('Decline'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _openReviewDialog(request, accept: true);
+                        },
+                        child: const Text('Accept'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _openReviewDialog(
@@ -662,7 +955,7 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
   }
 
   Widget _buildDiscoverTab(TeamFinderData data) {
-    final teams = _filterTeams(data.teams);
+    final teams = _filterTeams(data.recruitingTeams);
     final currentUid = data.currentUserId;
 
     return Column(
@@ -844,9 +1137,15 @@ class _TeamFinderScreenState extends ConsumerState<TeamFinderScreen>
                 return _IncomingRequestCard(
                   request: req,
                   teamName: team?.teamName ?? 'Your Team',
+                  onViewProfile: () =>
+                      _openApplicantProfileSheet(req, team?.teamName ?? 'Your Team'),
                   onCopyLink: (url) {
                     Clipboard.setData(ClipboardData(text: url));
                     _showSnack('Link copied: $url');
+                  },
+                  onCopyWhatsApp: (wa) {
+                    Clipboard.setData(ClipboardData(text: wa));
+                    _showSnack('WhatsApp copied: $wa');
                   },
                   onAccept: () => _openReviewDialog(req, accept: true),
                   onDecline: () => _openReviewDialog(req, accept: false),
@@ -1081,14 +1380,18 @@ class _IncomingRequestCard extends StatelessWidget {
   const _IncomingRequestCard({
     required this.request,
     required this.teamName,
+    required this.onViewProfile,
     required this.onCopyLink,
+    required this.onCopyWhatsApp,
     required this.onAccept,
     required this.onDecline,
   });
 
   final TeamJoinRequest request;
   final String teamName;
+  final VoidCallback onViewProfile;
   final ValueChanged<String> onCopyLink;
+  final ValueChanged<String> onCopyWhatsApp;
   final VoidCallback onAccept;
   final VoidCallback onDecline;
 
@@ -1217,6 +1520,52 @@ class _IncomingRequestCard extends StatelessWidget {
                 ),
               ),
           ],
+          if (request.whatsappNumber.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => onCopyWhatsApp(request.whatsappNumber),
+              borderRadius: BorderRadius.circular(8),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.chat_rounded,
+                    size: 15,
+                    color: Color(0xFF15803D),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'WhatsApp: ${request.whatsappNumber}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.copy_rounded,
+                    size: 14,
+                    color: Color(0xFF15803D),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onViewProfile,
+              icon: const Icon(Icons.person_search_rounded, size: 16),
+              label: const Text('View Applicant Profile'),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.primary,
+              ),
+            ),
+          ),
           if (request.status == JoinRequestStatus.pending) ...[
             const SizedBox(height: 14),
             Row(

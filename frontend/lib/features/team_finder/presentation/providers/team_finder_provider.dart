@@ -18,6 +18,18 @@ class TeamFinderData {
 
   String? get currentUserId => AuthSessionService.instance.currentUserId;
 
+  TeamPost? myTeamForCompetition(String competitionId) {
+    final uid = currentUserId;
+    if (uid == null) return null;
+    for (final t in teams) {
+      if (t.competitionId == competitionId && t.hasMember(uid)) return t;
+    }
+    return null;
+  }
+
+  List<TeamPost> get recruitingTeams =>
+      teams.where((t) => t.isRecruiting).toList(growable: false);
+
   Map<String, TeamPost> get teamsById => {
     for (final t in teams) t.id: t,
   };
@@ -91,35 +103,63 @@ class TeamFinderController extends AsyncNotifier<TeamFinderData> {
     state = await AsyncValue.guard(_fetchAll);
   }
 
-  Future<void> createTeam({
+  Future<TeamPost> createTeam({
+    String? competitionId,
     required String teamName,
     required String competitionTitle,
     required String category,
     required String description,
     required List<String> neededRoles,
     required int maxMembers,
+    bool isRecruiting = true,
   }) async {
-    await ref.read(teamFinderRepositoryProvider).createTeam(
+    final created = await ref.read(teamFinderRepositoryProvider).createTeam(
+      competitionId: competitionId,
       teamName: teamName,
       competitionTitle: competitionTitle,
       category: category,
       description: description,
       neededRoles: neededRoles,
       maxMembers: maxMembers,
+      isRecruiting: isRecruiting,
     );
     state = AsyncData(await _fetchAll());
+    return created;
+  }
+
+  Future<void> publishRecruitment({
+    required String teamId,
+    required String description,
+    required List<String> neededRoles,
+  }) async {
+    await ref.read(teamFinderRepositoryProvider).publishRecruitment(
+      teamId: teamId,
+      description: description,
+      neededRoles: neededRoles,
+    );
+    state = AsyncData(await _fetchAll());
+  }
+
+  Future<Map<String, dynamic>> joinTeamByCode(String inviteCode) async {
+    final result = await ref
+        .read(teamFinderRepositoryProvider)
+        .joinTeamByCode(inviteCode);
+    state = AsyncData(await _fetchAll());
+    return result;
   }
 
   Future<void> submitJoinRequest({
     required String teamId,
     required String appliedRole,
     required String message,
+    String whatsappNumber = '',
     required List<String> portfolioLinks,
   }) async {
     await ref.read(teamFinderRepositoryProvider).submitJoinRequest(
       teamId: teamId,
       appliedRole: appliedRole,
       message: message,
+      whatsappNumber: whatsappNumber,
       portfolioLinks: portfolioLinks,
     );
     state = AsyncData(await _fetchAll());

@@ -19,7 +19,7 @@ class TeamFinderRepository {
     final response = await _auth.authorizedRequest(
       method: 'GET',
       uri: ApiConfig.restUri('/team_posts', {
-        'select': '*',
+        'select': '*,team_members(*)',
         'order': 'created_at.desc',
       }),
     );
@@ -58,24 +58,29 @@ class TeamFinderRepository {
   }
 
   Future<TeamPost> createTeam({
+    String? competitionId,
     required String teamName,
     required String competitionTitle,
     required String category,
     required String description,
     required List<String> neededRoles,
     required int maxMembers,
+    bool isRecruiting = true,
   }) async {
     final response = await _auth.authorizedRequest(
       method: 'POST',
-      uri: ApiConfig.restUri('/team_posts'),
+      uri: ApiConfig.restUri('/team_posts', {'select': '*,team_members(*)'}),
       headers: const {'Prefer': 'return=representation'},
       body: {
+        if (competitionId != null && competitionId.isNotEmpty)
+          'competition_id': competitionId,
         'team_name': teamName.trim(),
         'competition_title': competitionTitle.trim(),
         'category': category,
         'description': description.trim(),
         'needed_roles': neededRoles,
         'max_members': maxMembers,
+        'is_recruiting': isRecruiting,
       },
     );
     _ensureSuccess(
@@ -93,10 +98,48 @@ class TeamFinderRepository {
     throw const ApiException('Unexpected server response.');
   }
 
+  Future<void> publishRecruitment({
+    required String teamId,
+    required String description,
+    required List<String> neededRoles,
+  }) async {
+    final response = await _auth.authorizedRequest(
+      method: 'PATCH',
+      uri: ApiConfig.restUri('/team_posts', {'id': 'eq.$teamId'}),
+      body: {
+        'description': description.trim(),
+        'needed_roles': neededRoles,
+        'is_recruiting': true,
+        'status': 'open',
+      },
+    );
+    _ensureSuccess(
+      response.statusCode,
+      response.body,
+      'Failed to publish team recruitment.',
+    );
+  }
+
+  Future<Map<String, dynamic>> joinTeamByCode(String inviteCode) async {
+    final response = await _auth.authorizedRequest(
+      method: 'POST',
+      uri: ApiConfig.restUri('/rpc/join_team_by_code'),
+      body: {'p_invite_code': inviteCode.trim().toUpperCase()},
+    );
+    _ensureSuccess(
+      response.statusCode,
+      response.body,
+      'Failed to join team with invite code.',
+    );
+    final decoded = jsonDecode(response.body);
+    return decoded is Map<String, dynamic> ? decoded : const {};
+  }
+
   Future<TeamJoinRequest> submitJoinRequest({
     required String teamId,
     required String appliedRole,
     required String message,
+    String whatsappNumber = '',
     required List<String> portfolioLinks,
   }) async {
     final response = await _auth.authorizedRequest(
@@ -107,6 +150,7 @@ class TeamFinderRepository {
         'team_id': teamId,
         'applied_role': appliedRole.trim(),
         'message': message.trim(),
+        'whatsapp_number': whatsappNumber.trim(),
         'portfolio_links': portfolioLinks,
       },
     );

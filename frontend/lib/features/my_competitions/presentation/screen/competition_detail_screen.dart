@@ -15,7 +15,11 @@ import 'package:app/features/my_competitions/presentation/widgets/competition_de
 import 'package:app/features/my_competitions/presentation/widgets/competition_error_state.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_metadata_chips.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_organizer_section.dart';
+import 'package:app/features/my_competitions/presentation/widgets/competition_team_flow.dart';
 import 'package:app/features/my_competitions/presentation/widgets/competition_timeline.dart';
+import 'package:app/features/team_finder/domain/team_post.dart';
+import 'package:app/features/team_finder/presentation/providers/team_finder_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:app/features/my_competitions/presentation/widgets/deadline_reminder_card.dart';
 import 'package:app/features/my_competitions/presentation/widgets/eligibility_section.dart';
 import 'package:app/features/my_competitions/presentation/widgets/find_your_team_section.dart';
@@ -107,6 +111,14 @@ class CompetitionDetailScreen extends ConsumerWidget {
               mySubmissionForCompetitionProvider(participation.competitionId),
             )
             .valueOrNull;
+        final teamData = ref.watch(teamFinderProvider).valueOrNull;
+        final myTeam = teamData?.myTeamForCompetition(
+          participation.competitionId,
+        );
+        final currentUserId = AuthSessionService.instance.currentUserId;
+        final isTeamLeader =
+            myTeam == null ||
+            (currentUserId != null && myTeam.leaderId == currentUserId);
         final maxTeamMembers = _resolveMaxTeamMembers(
           exploreCompetition ??
               _findExploreCompetition(exploreState.competitions),
@@ -118,17 +130,38 @@ class CompetitionDetailScreen extends ConsumerWidget {
         final VoidCallback? onRegister;
 
         if (mySubmission == null) {
-          registerLabel = registrationStatus == RegistrationStatus.open
-              ? AppStrings.t(lang, 'detail.reg_open')
-              : AppStrings.t(lang, 'detail.reg_closed');
-          registerColor = null;
-          onRegister = registrationStatus == RegistrationStatus.open
-              ? () => _openRegisterSheet(
-                  context,
-                  participation,
-                  maxTeamMembers: maxTeamMembers,
-                )
-              : null;
+          if (myTeam == null) {
+            registerLabel = registrationStatus == RegistrationStatus.open
+                ? AppStrings.t(lang, 'detail.reg_open')
+                : AppStrings.t(lang, 'detail.reg_closed');
+            registerColor = null;
+            onRegister = registrationStatus == RegistrationStatus.open
+                ? () => _openTeamRegistrationSheet(
+                    context,
+                    participation,
+                    maxTeamMembers: maxTeamMembers,
+                  )
+                : null;
+          } else if (isTeamLeader) {
+            registerLabel = lang == AppLanguage.id
+                ? 'Submit Proposal'
+                : 'Submit Proposal';
+            registerColor = AppColors.primary;
+            onRegister = registrationStatus == RegistrationStatus.open
+                ? () => _openRegisterSheet(
+                    context,
+                    participation,
+                    team: myTeam,
+                    maxTeamMembers: maxTeamMembers,
+                  )
+                : null;
+          } else {
+            registerLabel = lang == AppLanguage.id
+                ? 'Menunggu Ketua Submit'
+                : 'Waiting Leader to Submit';
+            registerColor = const Color(0xFF64748B);
+            onRegister = null;
+          }
         } else {
           switch (mySubmission.status) {
             case SubmissionStatus.pending:
@@ -140,14 +173,21 @@ class CompetitionDetailScreen extends ConsumerWidget {
               registerColor = const Color(0xFF16A34A);
               onRegister = null;
             case SubmissionStatus.revision:
-              registerLabel = AppStrings.t(lang, 'detail.sub_revision');
+              registerLabel = isTeamLeader
+                  ? AppStrings.t(lang, 'detail.sub_revision')
+                  : (lang == AppLanguage.id
+                        ? 'Menunggu Revisi Ketua'
+                        : 'Waiting Leader Revision');
               registerColor = const Color(0xFFEA580C);
-              onRegister = () => _openRegisterSheet(
-                context,
-                participation,
-                existingSubmission: mySubmission,
-                maxTeamMembers: maxTeamMembers,
-              );
+              onRegister = isTeamLeader
+                  ? () => _openRegisterSheet(
+                      context,
+                      participation,
+                      team: myTeam,
+                      existingSubmission: mySubmission,
+                      maxTeamMembers: maxTeamMembers,
+                    )
+                  : null;
             case SubmissionStatus.rejected:
               registerLabel = AppStrings.t(lang, 'detail.sub_rejected');
               registerColor = const Color(0xFF64748B);
@@ -210,15 +250,42 @@ class CompetitionDetailScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 16),
                         ],
+                        if (myTeam != null) ...[
+                          MyCompetitionTeamCard(
+                            team: myTeam,
+                            isLeader: isTeamLeader,
+                            onCopyCode: () {
+                              Clipboard.setData(
+                                ClipboardData(text: myTeam.inviteCode),
+                              );
+                              messenger.hideCurrentSnackBar();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Invite code copied: ${myTeam.inviteCode}',
+                                  ),
+                                ),
+                              );
+                            },
+                            onOpenRecruitment: () =>
+                                _openPublishRecruitmentSheet(context, myTeam),
+                            onViewIncoming: () =>
+                                context.push('/team-finder?tab=incoming'),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         if (mySubmission != null) ...[
                           _SubmissionStatusCard(
                             submission: mySubmission,
                             lang: lang,
-                            onRevise: mySubmission.status ==
-                                    SubmissionStatus.revision
+                            onRevise:
+                                (mySubmission.status ==
+                                        SubmissionStatus.revision &&
+                                    isTeamLeader)
                                 ? () => _openRegisterSheet(
                                     context,
                                     participation,
+                                    team: myTeam,
                                     existingSubmission: mySubmission,
                                     maxTeamMembers: maxTeamMembers,
                                   )
@@ -419,9 +486,59 @@ class CompetitionDetailScreen extends ConsumerWidget {
     return 3;
   }
 
+  Future<void> _openTeamRegistrationSheet(
+    BuildContext context,
+    CompetitionParticipation participation, {
+    int maxTeamMembers = 3,
+  }) async {
+    final message = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => TeamRegistrationSheet(
+        participation: participation,
+        maxTeamMembers: maxTeamMembers,
+      ),
+    );
+
+    if (message != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _openPublishRecruitmentSheet(
+    BuildContext context,
+    TeamPost team,
+  ) async {
+    final published = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => PublishRecruitmentSheet(team: team),
+    );
+    if (published == true && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Team published to Team Finder!'),
+          ),
+        );
+    }
+  }
+
   Future<void> _openRegisterSheet(
     BuildContext context,
     CompetitionParticipation participation, {
+    TeamPost? team,
     CompetitionSubmission? existingSubmission,
     int maxTeamMembers = 3,
   }) async {
@@ -434,6 +551,7 @@ class CompetitionDetailScreen extends ConsumerWidget {
       ),
       builder: (_) => _RegisterCompetitionSheet(
         participation: participation,
+        team: team,
         existingSubmission: existingSubmission,
         maxTeamMembers: maxTeamMembers,
       ),
@@ -720,11 +838,13 @@ class _SubmissionStatusCard extends StatelessWidget {
 class _RegisterCompetitionSheet extends ConsumerStatefulWidget {
   const _RegisterCompetitionSheet({
     required this.participation,
+    this.team,
     this.existingSubmission,
     this.maxTeamMembers = 3,
   });
 
   final CompetitionParticipation participation;
+  final TeamPost? team;
   final CompetitionSubmission? existingSubmission;
   final int maxTeamMembers;
 
@@ -754,10 +874,23 @@ class _RegisterCompetitionSheetState
   void initState() {
     super.initState();
     final existing = widget.existingSubmission;
-    _teamController = TextEditingController(text: existing?.teamName ?? '');
+    final team = widget.team;
+    _teamController = TextEditingController(
+      text: existing?.teamName ?? team?.teamName ?? '',
+    );
     _titleController = TextEditingController(text: existing?.title ?? '');
     _linkController = TextEditingController(text: existing?.proposalUrl ?? '');
-    _members = List<String>.from(existing?.teamMembers ?? const []);
+    final teamExtraMembers = team != null
+        ? team.members
+              .where((m) => !m.isLeader)
+              .map((m) => m.memberName)
+              .toList()
+        : const <String>[];
+    _members = List<String>.from(
+      existing != null && existing.teamMembers.isNotEmpty
+          ? existing.teamMembers
+          : teamExtraMembers,
+    );
     _stage = existing?.stage ?? 'University';
   }
 
@@ -801,6 +934,7 @@ class _RegisterCompetitionSheetState
       } else {
         await notifier.submitRegistration(
           participation: widget.participation,
+          teamId: widget.team?.id,
           teamName: _teamController.text,
           title: _titleController.text,
           teamMembers: _members,

@@ -125,6 +125,7 @@ class MyCompetitionsController
   /// and automatically tracks/marks the competition as [ParticipationStatus.registered].
   Future<void> submitRegistration({
     required CompetitionParticipation participation,
+    String? teamId,
     required String teamName,
     required String title,
     List<String> teamMembers = const [],
@@ -135,6 +136,7 @@ class MyCompetitionsController
     if (repo is PostgrestMyCompetitionsRepository) {
       await repo.submitRegistration(
         competitionId: participation.competitionId,
+        teamId: teamId,
         teamName: teamName,
         title: title,
         teamMembers: teamMembers,
