@@ -1,4 +1,5 @@
 import 'package:app/core/services/auth_session_service.dart';
+import 'package:app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/competition.dart';
@@ -185,6 +186,7 @@ final competitionRepositoryProvider = Provider(
 );
 
 final exploreControllerProvider =
-    StateNotifierProvider<ExploreController, ExploreState>(
-      (ref) => ExploreController(ref.watch(competitionRepositoryProvider)),
-    );
+    StateNotifierProvider<ExploreController, ExploreState>((ref) {
+      ref.watch(authRevisionProvider);
+      return ExploreController(ref.watch(competitionRepositoryProvider));
+    });

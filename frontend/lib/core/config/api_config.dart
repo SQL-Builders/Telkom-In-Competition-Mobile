@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
   static const String _rawBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -14,6 +16,9 @@ class ApiConfig {
         'API_BASE_URL must be a valid http(s) URL provided via '
         '--dart-define-from-file=.env or --dart-define=API_BASE_URL=...',
       );
+    }
+    if (kReleaseMode && uri.scheme != 'https') {
+      throw StateError('API_BASE_URL must use https:// in release builds.');
     }
     return trimmed;
   }

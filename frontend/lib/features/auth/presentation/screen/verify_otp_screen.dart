@@ -4,6 +4,7 @@ import 'package:app/app/theme/app_theme.dart';
 import 'package:app/core/l10n/app_locale_provider.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -147,7 +148,9 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                       height: 1.45,
                     ),
                   ),
-                  if (_activeDevOtp != null && _activeDevOtp!.isNotEmpty) ...[
+                  if (kDebugMode &&
+                      _activeDevOtp != null &&
+                      _activeDevOtp!.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.symmetric(
