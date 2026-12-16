@@ -38,6 +38,8 @@ pub struct RegisterRequest {
     pub email: String,
     pub password: String,
     pub full_name: String,
+    #[serde(default)]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -46,6 +48,8 @@ pub struct LoginRequest {
     pub password: String,
     #[serde(default)]
     pub remember_me: bool,
+    #[serde(default)]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +65,8 @@ pub struct LogoutRequest {
 #[derive(Deserialize)]
 pub struct ForgotPasswordRequest {
     pub email: String,
+    #[serde(default)]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -132,6 +138,7 @@ pub async fn register(
     State(state): State<AppState>,
     Json(req): Json<RegisterRequest>,
 ) -> Result<(StatusCode, Json<RegisterResponse>), AppError> {
+    verify_turnstile(&state.config, req.turnstile_token.as_deref()).await?;
     let email = normalize_email(&req.email)?;
     validate_password(&req.password)?;
     let full_name = req.full_name.trim();
@@ -417,6 +424,7 @@ pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<AuthResponse>, AppError> {
+    verify_turnstile(&state.config, req.turnstile_token.as_deref()).await?;
     let email = normalize_email(&req.email)?;
     if req.password.is_empty() || req.password.len() > 128 {
         return Err(AppError::Unauthorized("Invalid email or password"));
@@ -628,6 +636,7 @@ pub async fn forgot_password(
     State(state): State<AppState>,
     Json(req): Json<ForgotPasswordRequest>,
 ) -> Result<Json<MessageResponse>, AppError> {
+    verify_turnstile(&state.config, req.turnstile_token.as_deref()).await?;
     let email = normalize_email(&req.email)?;
 
     let row = sqlx::query("SELECT id FROM auth.users WHERE email = $1")
@@ -1079,6 +1088,45 @@ async fn deliver_otp_email(
     } else {
         Ok(None)
     }
+}
+
+#[derive(Deserialize)]
+struct TurnstileVerifyResponse {
+    success: bool,
+}
+
+async fn verify_turnstile(config: &Config, token: Option<&str>) -> Result<(), AppError> {
+    let Some(secret) = config.turnstile_secret_key.as_deref() else {
+        return Ok(());
+    };
+    let token = token
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 2048)
+        .ok_or(AppError::BadRequest("Please complete the security verification."))?;
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| AppError::Internal(format!("turnstile http client error: {e}")))?;
+
+    let resp = client
+        .post("https://challenges.cloudflare.com/turnstile/v0/siteverify")
+        .form(&[("secret", secret), ("response", token)])
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(format!("turnstile verify request failed: {e}")))?;
+
+    let parsed: TurnstileVerifyResponse = resp
+        .json()
+        .await
+        .map_err(|e| AppError::Internal(format!("turnstile parse error: {e}")))?;
+
+    if !parsed.success {
+        return Err(AppError::BadRequest(
+            "Security verification failed. Please try again.",
+        ));
+    }
+    Ok(())
 }
 
 async fn hash_password_async(password: String) -> Result<String, AppError> {

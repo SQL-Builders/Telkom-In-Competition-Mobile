@@ -23,6 +23,16 @@ class ApiConfig {
     return trimmed;
   }
 
+  static const String turnstileSiteKey = String.fromEnvironment(
+    'TURNSTILE_SITE_KEY',
+    defaultValue: '',
+  );
+
+  static const String turnstileBaseUrl = String.fromEnvironment(
+    'TURNSTILE_BASE_URL',
+    defaultValue: 'http://localhost',
+  );
+
   static Uri authUri(String path) => Uri.parse('$baseUrl/auth$path');
 
   static Uri restUri(String path, [Map<String, String>? queryParameters]) {

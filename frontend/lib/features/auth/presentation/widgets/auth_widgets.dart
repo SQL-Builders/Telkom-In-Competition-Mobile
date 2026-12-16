@@ -1,4 +1,6 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/config/api_config.dart';
+import 'package:cloudflare_turnstile/cloudflare_turnstile.dart';
 import 'package:flutter/material.dart';
 
 class AuthPageBackground extends StatelessWidget {
@@ -158,6 +160,44 @@ class AuthPrimaryButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+class AuthTurnstileField extends StatelessWidget {
+  const AuthTurnstileField({
+    super.key,
+    required this.controller,
+    required this.onTokenReceived,
+    required this.onTokenExpired,
+  });
+
+  final TurnstileController controller;
+  final ValueChanged<String> onTokenReceived;
+  final VoidCallback onTokenExpired;
+
+  static bool get isEnabled => ApiConfig.turnstileSiteKey.trim().isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isEnabled) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Center(
+        child: CloudflareTurnstile(
+          siteKey: ApiConfig.turnstileSiteKey.trim(),
+          baseUrl: ApiConfig.turnstileBaseUrl.trim(),
+          controller: controller,
+          options: TurnstileOptions(
+            size: TurnstileSize.normal,
+            theme: TurnstileTheme.light,
+            refreshExpired: TurnstileRefreshExpired.auto,
+          ),
+          onTokenReceived: onTokenReceived,
+          onTokenExpired: onTokenExpired,
+          onError: (_) => onTokenExpired(),
+        ),
+      ),
+    );
+  }
 }
 
 class AuthFooterNote extends StatelessWidget {

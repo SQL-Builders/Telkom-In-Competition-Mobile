@@ -186,10 +186,17 @@ class AuthSessionService {
     required String email,
     required String password,
     required String fullName,
+    String? turnstileToken,
   }) async {
     final data = await _postJson(
       ApiConfig.authUri('/register'),
-      {'email': email.trim(), 'password': password, 'full_name': fullName.trim()},
+      {
+        'email': email.trim(),
+        'password': password,
+        'full_name': fullName.trim(),
+        if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+          'turnstile_token': turnstileToken.trim(),
+      },
     );
     return OtpChallengeResult.fromJson(data);
   }
@@ -225,6 +232,7 @@ class AuthSessionService {
     required String email,
     required String password,
     required bool rememberMe,
+    String? turnstileToken,
   }) async {
     final data = await _postJson(
       ApiConfig.authUri('/login'),
@@ -232,6 +240,8 @@ class AuthSessionService {
         'email': email.trim(),
         'password': password,
         'remember_me': rememberMe,
+        if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+          'turnstile_token': turnstileToken.trim(),
       },
     );
     final session = AuthSession.fromAuthResponse(data);
@@ -281,10 +291,17 @@ class AuthSessionService {
     }
   }
 
-  Future<String> forgotPassword({required String email}) async {
+  Future<String> forgotPassword({
+    required String email,
+    String? turnstileToken,
+  }) async {
     final data = await _postJson(
       ApiConfig.authUri('/forgot-password'),
-      {'email': email.trim()},
+      {
+        'email': email.trim(),
+        if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+          'turnstile_token': turnstileToken.trim(),
+      },
     );
     return (data['message'] as String?) ??
         'If the email is registered, a password reset instruction has been sent.';
