@@ -13,13 +13,18 @@ class TeamFinderRepository {
 
   AuthSessionService get _auth => _authOverride ?? AuthSessionService.instance;
 
+  static const _teamSelectColumns =
+      'id,leader_id,leader_name,team_name,competition_id,competition_title,'
+      'category,description,needed_roles,max_members,current_members,'
+      'status,is_recruiting,created_at,team_members(*)';
+
   Future<List<TeamPost>> fetchTeams() async {
     if (!_auth.hasActiveSession) return const [];
 
     final response = await _auth.authorizedRequest(
       method: 'GET',
       uri: ApiConfig.restUri('/team_posts', {
-        'select': '*,team_members(*)',
+        'select': _teamSelectColumns,
         'order': 'created_at.desc',
       }),
     );
@@ -103,7 +108,7 @@ class TeamFinderRepository {
   }) async {
     final response = await _auth.authorizedRequest(
       method: 'POST',
-      uri: ApiConfig.restUri('/team_posts', {'select': '*,team_members(*)'}),
+      uri: ApiConfig.restUri('/team_posts', {'select': _teamSelectColumns}),
       headers: const {'Prefer': 'return=representation'},
       body: {
         if (competitionId != null && competitionId.isNotEmpty)

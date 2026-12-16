@@ -12,10 +12,28 @@ REVOKE SELECT ON public.team_posts FROM web_anon, authenticated;
 GRANT SELECT (
   id, leader_id, leader_name, team_name, competition_id, competition_title,
   category, description, needed_roles, max_members, current_members,
-  status, is_recruiting, created_at, updated_at
+  status, is_recruiting, created_at
 ) ON public.team_posts TO web_anon, authenticated;
 
+CREATE OR REPLACE FUNCTION public.is_team_member(p_team_id uuid, p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.team_members
+    WHERE team_id = p_team_id AND user_id = p_user_id
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_team_member(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_team_member(uuid, uuid) TO authenticated, admin;
+
 DROP POLICY IF EXISTS team_posts_select_all ON public.team_posts;
+DROP POLICY IF EXISTS team_posts_select_public_recruiting ON public.team_posts;
+DROP POLICY IF EXISTS team_posts_select_authenticated ON public.team_posts;
 
 CREATE POLICY team_posts_select_public_recruiting
   ON public.team_posts FOR SELECT TO web_anon
@@ -26,11 +44,7 @@ CREATE POLICY team_posts_select_authenticated
   USING (
     (is_recruiting = true AND status = 'open')
     OR leader_id = public.current_user_id()
-    OR EXISTS (
-      SELECT 1 FROM public.team_members tm
-      WHERE tm.team_id = team_posts.id
-        AND tm.user_id = public.current_user_id()
-    )
+    OR public.is_team_member(team_posts.id, public.current_user_id())
   );
 
 -- Dedicated RPC so only the team leader or verified team members can read invite_code
@@ -147,8 +161,7 @@ BEGIN
   UPDATE public.team_posts
   SET current_members = v_new_count,
       status = CASE WHEN v_new_count >= max_members THEN 'closed' ELSE status END,
-      is_recruiting = CASE WHEN v_new_count >= max_members THEN false ELSE is_recruiting END,
-      updated_at = now()
+      is_recruiting = CASE WHEN v_new_count >= max_members THEN false ELSE is_recruiting END
   WHERE id = v_team.id;
 
   INSERT INTO public.notifications (user_id, type, title, message, competition_id)
@@ -213,7 +226,6 @@ BEGIN
     END IF;
   END IF;
 
-  NEW.updated_at := now();
   RETURN NEW;
 END;
 $$;
@@ -340,17 +352,13 @@ CREATE POLICY competition_schedules_public_select
     )
   );
 
--- Restrict team_members SELECT to own teams or open recruiting teams
+-- Restrict team_members SELECT to own teams or open recruiting teams (no RLS recursion)
 DROP POLICY IF EXISTS team_members_select_authenticated ON public.team_members;
 CREATE POLICY team_members_select_authenticated
   ON public.team_members FOR SELECT TO authenticated
   USING (
     user_id = public.current_user_id()
-    OR EXISTS (
-      SELECT 1 FROM public.team_members mine
-      WHERE mine.team_id = team_members.team_id
-        AND mine.user_id = public.current_user_id()
-    )
+    OR public.is_team_member(team_members.team_id, public.current_user_id())
     OR EXISTS (
       SELECT 1 FROM public.team_posts tp
       WHERE tp.id = team_members.team_id
