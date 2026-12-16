@@ -1,7 +1,6 @@
 import 'package:app/app/theme/app_theme.dart';
 import 'package:app/core/services/auth_session_service.dart';
 import 'package:app/features/auth/presentation/widgets/auth_widgets.dart';
-import 'package:cloudflare_turnstile/cloudflare_turnstile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
