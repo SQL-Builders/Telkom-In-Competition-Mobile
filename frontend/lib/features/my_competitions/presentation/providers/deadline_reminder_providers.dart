@@ -1,6 +1,7 @@
 /// Riverpod providers for the Deadline Reminder feature of My Competitions.
 library;
 
+import 'package:app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/deadline_reminder_repository.dart';
@@ -14,9 +15,10 @@ import '../../domain/deadline_reminder.dart';
 ///
 /// In-memory repository until wired to the PostgREST deadline_reminders endpoint.
 /// the backend is ready.
-final deadlineReminderRepositoryProvider = Provider<DeadlineReminderRepository>(
-  (ref) => MockDeadlineReminderRepository(),
-);
+final deadlineReminderRepositoryProvider = Provider<DeadlineReminderRepository>((ref) {
+  ref.watch(authRevisionProvider);
+  return MockDeadlineReminderRepository();
+});
 
 /// Loads and saves the deadline reminder of one competition.
 ///
@@ -34,8 +36,12 @@ final deadlineReminderControllerProvider =
 class DeadlineReminderController
     extends FamilyAsyncNotifier<DeadlineReminder?, String> {
   @override
-  Future<DeadlineReminder?> build(String competitionId) =>
-      ref.read(deadlineReminderRepositoryProvider).fetchReminder(competitionId);
+  Future<DeadlineReminder?> build(String competitionId) {
+    ref.watch(authRevisionProvider);
+    return ref
+        .watch(deadlineReminderRepositoryProvider)
+        .fetchReminder(competitionId);
+  }
 
   /// Saves the reminder preference of this controller's competition and
   /// publishes the saved record to the UI.

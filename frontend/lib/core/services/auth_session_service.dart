@@ -36,7 +36,7 @@ class OtpChallengeResult {
       email: (map['email'] as String?) ?? '',
       message: (map['message'] as String?) ?? 'Verification code sent.',
       expiresInSeconds: (map['expires_in_seconds'] as num?)?.toInt() ?? 600,
-      devOtp: map['dev_otp'] as String?,
+      devOtp: kDebugMode ? map['dev_otp'] as String? : null,
     );
   }
 }
@@ -134,6 +134,7 @@ class AuthSessionService {
   Timer? _expiryTimer;
 
   final ValueNotifier<int> authStateListenable = ValueNotifier<int>(0);
+  Future<void> Function()? onSessionCleared;
 
   bool get isInitialized => _initialized;
   AuthSession? get currentSession => _session;
@@ -185,10 +186,17 @@ class AuthSessionService {
     required String email,
     required String password,
     required String fullName,
+    String? turnstileToken,
   }) async {
     final data = await _postJson(
       ApiConfig.authUri('/register'),
-      {'email': email.trim(), 'password': password, 'full_name': fullName.trim()},
+      {
+        'email': email.trim(),
+        'password': password,
+        'full_name': fullName.trim(),
+        if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+          'turnstile_token': turnstileToken.trim(),
+      },
     );
     return OtpChallengeResult.fromJson(data);
   }
@@ -224,6 +232,7 @@ class AuthSessionService {
     required String email,
     required String password,
     required bool rememberMe,
+    String? turnstileToken,
   }) async {
     final data = await _postJson(
       ApiConfig.authUri('/login'),
@@ -231,6 +240,8 @@ class AuthSessionService {
         'email': email.trim(),
         'password': password,
         'remember_me': rememberMe,
+        if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+          'turnstile_token': turnstileToken.trim(),
       },
     );
     final session = AuthSession.fromAuthResponse(data);
@@ -280,10 +291,17 @@ class AuthSessionService {
     }
   }
 
-  Future<String> forgotPassword({required String email}) async {
+  Future<String> forgotPassword({
+    required String email,
+    String? turnstileToken,
+  }) async {
     final data = await _postJson(
       ApiConfig.authUri('/forgot-password'),
-      {'email': email.trim()},
+      {
+        'email': email.trim(),
+        if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+          'turnstile_token': turnstileToken.trim(),
+      },
     );
     return (data['message'] as String?) ??
         'If the email is registered, a password reset instruction has been sent.';
@@ -362,6 +380,11 @@ class AuthSessionService {
     try {
       await _storage.delete(key: _sessionStorageKey);
     } catch (_) {}
+    if (onSessionCleared != null) {
+      try {
+        await onSessionCleared!();
+      } catch (_) {}
+    }
     if (notify) {
       authStateListenable.value++;
     }

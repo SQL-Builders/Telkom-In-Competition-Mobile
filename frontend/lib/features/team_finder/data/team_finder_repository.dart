@@ -13,13 +13,18 @@ class TeamFinderRepository {
 
   AuthSessionService get _auth => _authOverride ?? AuthSessionService.instance;
 
+  static const _teamSelectColumns =
+      'id,leader_id,leader_name,team_name,competition_id,competition_title,'
+      'category,description,needed_roles,max_members,current_members,'
+      'status,is_recruiting,created_at,team_members(*)';
+
   Future<List<TeamPost>> fetchTeams() async {
     if (!_auth.hasActiveSession) return const [];
 
     final response = await _auth.authorizedRequest(
       method: 'GET',
       uri: ApiConfig.restUri('/team_posts', {
-        'select': '*,team_members(*)',
+        'select': _teamSelectColumns,
         'order': 'created_at.desc',
       }),
     );
@@ -27,10 +32,44 @@ class TeamFinderRepository {
 
     final decoded = jsonDecode(response.body);
     if (decoded is! List) return const [];
-    return decoded
+    final rawList = decoded
         .whereType<Map<String, dynamic>>()
-        .map(TeamPost.fromMap)
+        .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
+    final uid = _auth.currentUserId;
+    if (uid != null) {
+      await Future.wait(
+        rawList.map((row) async {
+          final teamId = row['id']?.toString() ?? '';
+          final isLeader = row['leader_id']?.toString() == uid;
+          final members = row['team_members'];
+          final isMember = members is List &&
+              members.any((m) => m is Map && m['user_id']?.toString() == uid);
+          if (teamId.isNotEmpty && (isLeader || isMember)) {
+            final code = await fetchInviteCode(teamId);
+            if (code != null && code.isNotEmpty) {
+              row['invite_code'] = code;
+            }
+          }
+        }),
+      );
+    }
+    return rawList.map(TeamPost.fromMap).toList(growable: false);
+  }
+
+  Future<String?> fetchInviteCode(String teamId) async {
+    try {
+      final res = await _auth.authorizedRequest(
+        method: 'POST',
+        uri: ApiConfig.restUri('/rpc/get_my_team_invite_code'),
+        body: {'p_team_id': teamId},
+      );
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      final decoded = jsonDecode(res.body);
+      return decoded is String ? decoded : decoded?.toString();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<List<TeamJoinRequest>> fetchJoinRequests() async {
@@ -69,7 +108,7 @@ class TeamFinderRepository {
   }) async {
     final response = await _auth.authorizedRequest(
       method: 'POST',
-      uri: ApiConfig.restUri('/team_posts', {'select': '*,team_members(*)'}),
+      uri: ApiConfig.restUri('/team_posts', {'select': _teamSelectColumns}),
       headers: const {'Prefer': 'return=representation'},
       body: {
         if (competitionId != null && competitionId.isNotEmpty)

@@ -14,6 +14,7 @@ pub struct Config {
     pub smtp_username: Option<String>,
     pub smtp_password: Option<String>,
     pub smtp_from: String,
+    pub turnstile_secret_key: Option<String>,
     pub admin_bootstrap_email: Option<String>,
     pub admin_bootstrap_password: Option<String>,
     pub bind_addr: String,
@@ -40,6 +41,7 @@ impl Config {
         let smtp_password = optional_env("SMTP_PASSWORD");
         let smtp_from = optional_env("SMTP_FROM")
             .unwrap_or_else(|| "Telkom-In-Competition <no-reply@telkomuniversity.ac.id>".to_string());
+        let turnstile_secret_key = optional_env("TURNSTILE_SECRET_KEY");
         let admin_bootstrap_email = optional_env("ADMIN_BOOTSTRAP_EMAIL");
         let admin_bootstrap_password = optional_env("ADMIN_BOOTSTRAP_PASSWORD");
         let bind_addr = env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:4000".to_string());
@@ -57,6 +59,7 @@ impl Config {
             smtp_username,
             smtp_password,
             smtp_from,
+            turnstile_secret_key,
             admin_bootstrap_email,
             admin_bootstrap_password,
             bind_addr,

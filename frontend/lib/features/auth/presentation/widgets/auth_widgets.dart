@@ -1,5 +1,7 @@
 import 'package:app/app/theme/app_theme.dart';
+import 'package:app/core/config/api_config.dart';
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class AuthPageBackground extends StatelessWidget {
   const AuthPageBackground({super.key, required this.child});
@@ -158,6 +160,124 @@ class AuthPrimaryButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+class TurnstileController {
+  VoidCallback? _onRefresh;
+
+  void refreshToken() => _onRefresh?.call();
+
+  void dispose() {
+    _onRefresh = null;
+  }
+}
+
+class AuthTurnstileField extends StatefulWidget {
+  const AuthTurnstileField({
+    super.key,
+    required this.controller,
+    required this.onTokenReceived,
+    required this.onTokenExpired,
+  });
+
+  final TurnstileController controller;
+  final ValueChanged<String> onTokenReceived;
+  final VoidCallback onTokenExpired;
+
+  static bool get isEnabled => ApiConfig.turnstileSiteKey.trim().isNotEmpty;
+
+  @override
+  State<AuthTurnstileField> createState() => _AuthTurnstileFieldState();
+}
+
+class _AuthTurnstileFieldState extends State<AuthTurnstileField> {
+  WebViewController? _webController;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!AuthTurnstileField.isEnabled) return;
+
+    final siteKey = ApiConfig.turnstileSiteKey.trim();
+    final baseUrl = ApiConfig.turnstileBaseUrl.trim();
+    final escapedSiteKey = siteKey.replaceAll("'", '');
+
+    final web = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.transparent)
+      ..addJavaScriptChannel(
+        'TurnstileBridge',
+        onMessageReceived: (message) {
+          final raw = message.message;
+          if (raw.startsWith('TOKEN:')) {
+            widget.onTokenReceived(raw.substring(6));
+          } else {
+            widget.onTokenExpired();
+          }
+        },
+      )
+      ..loadHtmlString(
+        '''
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100%; }
+  </style>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad" async defer></script>
+</head>
+<body>
+  <div id="cf-turnstile"></div>
+  <script>
+    function onTurnstileLoad() {
+      if (!window.turnstile) return;
+      window.turnstile.render('#cf-turnstile', {
+        sitekey: '$escapedSiteKey',
+        theme: 'light',
+        callback: function(token) { TurnstileBridge.postMessage('TOKEN:' + token); },
+        'expired-callback': function() { TurnstileBridge.postMessage('EXPIRED'); },
+        'error-callback': function() { TurnstileBridge.postMessage('ERROR'); }
+      });
+    }
+    function resetTurnstile() {
+      if (window.turnstile) { window.turnstile.reset(); }
+    }
+  </script>
+</body>
+</html>
+''',
+        baseUrl: baseUrl,
+      );
+
+    _webController = web;
+    widget.controller._onRefresh = () {
+      _webController?.runJavaScript('resetTurnstile();');
+    };
+  }
+
+  @override
+  void dispose() {
+    widget.controller._onRefresh = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AuthTurnstileField.isEnabled || _webController == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Center(
+        child: SizedBox(
+          width: 304,
+          height: 70,
+          child: WebViewWidget(controller: _webController!),
+        ),
+      ),
+    );
+  }
 }
 
 class AuthFooterNote extends StatelessWidget {

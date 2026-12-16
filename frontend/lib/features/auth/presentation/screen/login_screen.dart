@@ -15,9 +15,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _form = GlobalKey<FormState>();
+  final _turnstileController = TurnstileController();
+  String? _turnstileToken;
   bool _remember = false, _hide = true, _loading = false;
   @override
   void dispose() {
+    _turnstileController.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -25,6 +28,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     if (_loading || !_form.currentState!.validate()) return;
+    if (AuthTurnstileField.isEnabled &&
+        (_turnstileToken == null || _turnstileToken!.isEmpty)) {
+      _message('Please complete the security verification.');
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -32,6 +40,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         email: _email.text.trim(),
         password: _password.text,
         rememberMe: _remember,
+        turnstileToken: _turnstileToken,
       );
       if (!mounted) return;
       if (!session.profileCompleted) {
@@ -40,6 +49,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         context.go('/home');
       }
     } on ApiException catch (e) {
+      _turnstileToken = null;
+      _turnstileController.refreshToken();
       if (!mounted) return;
       if (e.statusCode == 403 && e.message == 'EMAIL_NOT_VERIFIED') {
         final email = _email.text.trim();
@@ -168,6 +179,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 17),
+                AuthTurnstileField(
+                  controller: _turnstileController,
+                  onTokenReceived: (token) => _turnstileToken = token,
+                  onTokenExpired: () => _turnstileToken = null,
+                ),
                 AuthPrimaryButton(
                   label: 'Login',
                   loading: _loading,

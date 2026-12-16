@@ -18,9 +18,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _form = GlobalKey<FormState>();
+  final _turnstileController = TurnstileController();
+  String? _turnstileToken;
   bool _terms = false, _hide = true, _hideConfirm = true, _loading = false;
   @override
   void dispose() {
+    _turnstileController.dispose();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -34,6 +37,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _message('Please agree to the Terms and Privacy Policy.');
       return;
     }
+    if (AuthTurnstileField.isEnabled &&
+        (_turnstileToken == null || _turnstileToken!.isEmpty)) {
+      _message('Please complete the security verification.');
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -41,6 +49,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         email: _email.text.trim(),
         password: _password.text,
         fullName: _name.text.trim(),
+        turnstileToken: _turnstileToken,
       );
       if (!mounted) return;
       context.go(
@@ -48,8 +57,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         extra: {'email': challenge.email, 'devOtp': challenge.devOtp},
       );
     } on ApiException catch (e) {
+      _turnstileToken = null;
+      _turnstileController.refreshToken();
       if (mounted) _message(e.message);
     } catch (_) {
+      _turnstileToken = null;
+      _turnstileController.refreshToken();
       if (mounted) _message('Failed to create account. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -269,6 +282,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
+                AuthTurnstileField(
+                  controller: _turnstileController,
+                  onTokenReceived: (token) => _turnstileToken = token,
+                  onTokenExpired: () => _turnstileToken = null,
+                ),
                 AuthPrimaryButton(
                   label: 'Create Account',
                   loading: _loading,

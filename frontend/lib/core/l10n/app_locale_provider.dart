@@ -263,7 +263,8 @@ class AppStrings {
     'otp.code_label': '6-Digit Verification Code',
     'otp.verify_btn': 'Verify & Continue',
     'otp.resend_btn': 'Resend Code',
-    'otp.resend_wait': 'Resend code in',
+    'otp.resend_wait': 'Resend in',
+    'otp.didnt_receive': "Didn't receive the code?",
     'otp.back_login': 'Back to Sign In',
     'onboard.title': 'Complete Your Profile',
     'onboard.subtitle':
@@ -491,8 +492,9 @@ class AppStrings {
     'otp.subtitle': 'Masukkan 6 digit kode OTP yang telah dikirim ke',
     'otp.code_label': 'Kode Verifikasi 6 Digit',
     'otp.verify_btn': 'Verifikasi & Lanjutkan',
-    'otp.resend_btn': 'Kirim Ulang Kode',
+    'otp.resend_btn': 'Kirim Ulang',
     'otp.resend_wait': 'Kirim ulang dalam',
+    'otp.didnt_receive': 'Belum menerima kode?',
     'otp.back_login': 'Kembali ke Masuk',
     'onboard.title': 'Lengkapi Profilmu',
     'onboard.subtitle':

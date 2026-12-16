@@ -38,6 +38,8 @@ pub struct RegisterRequest {
     pub email: String,
     pub password: String,
     pub full_name: String,
+    #[serde(default)]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -46,6 +48,8 @@ pub struct LoginRequest {
     pub password: String,
     #[serde(default)]
     pub remember_me: bool,
+    #[serde(default)]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +65,8 @@ pub struct LogoutRequest {
 #[derive(Deserialize)]
 pub struct ForgotPasswordRequest {
     pub email: String,
+    #[serde(default)]
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -132,6 +138,7 @@ pub async fn register(
     State(state): State<AppState>,
     Json(req): Json<RegisterRequest>,
 ) -> Result<(StatusCode, Json<RegisterResponse>), AppError> {
+    verify_turnstile(&state.config, req.turnstile_token.as_deref()).await?;
     let email = normalize_email(&req.email)?;
     validate_password(&req.password)?;
     let full_name = req.full_name.trim();
@@ -139,72 +146,64 @@ pub async fn register(
         return Err(AppError::BadRequest("Full name must be 1 to 100 characters"));
     }
 
-    let password_hash = hash_password(&req.password)?;
-    let mut tx = state.pool.begin().await?;
-
     let existing = sqlx::query(
-        "SELECT id, email_verified_at FROM auth.users WHERE email = $1",
+        "SELECT id FROM auth.users WHERE email = $1",
     )
     .bind(&email)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&state.pool)
     .await?;
 
-    let user_id: Uuid = if let Some(row) = existing {
-        let verified_at: Option<DateTime<Utc>> = row.try_get("email_verified_at")?;
-        if verified_at.is_some() {
+    if existing.is_some() {
+        return Err(AppError::Conflict(
+            "Unable to create account with provided credentials",
+        ));
+    }
+
+    let password_hash = hash_password_async(req.password).await?;
+    let mut tx = state.pool.begin().await?;
+
+    let insert_user = sqlx::query(
+        "INSERT INTO auth.users (email, password_hash, email_verified_at) \
+         VALUES ($1, $2, NULL) RETURNING id",
+    )
+    .bind(&email)
+    .bind(&password_hash)
+    .fetch_one(&mut *tx)
+    .await;
+
+    let user_id: Uuid = match insert_user {
+        Ok(row) => row.try_get("id")?,
+        Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
             return Err(AppError::Conflict(
                 "Unable to create account with provided credentials",
             ));
         }
-        let existing_id: Uuid = row.try_get("id")?;
-        sqlx::query("UPDATE auth.users SET password_hash = $1, updated_at = now() WHERE id = $2")
-            .bind(&password_hash)
-            .bind(existing_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("UPDATE public.profiles SET full_name = $1, updated_at = now() WHERE user_id = $2")
-            .bind(full_name)
-            .bind(existing_id)
-            .execute(&mut *tx)
-            .await?;
-        existing_id
-    } else {
-        let row = sqlx::query(
-            "INSERT INTO auth.users (email, password_hash, email_verified_at) \
-             VALUES ($1, $2, NULL) RETURNING id",
-        )
-        .bind(&email)
-        .bind(&password_hash)
-        .fetch_one(&mut *tx)
-        .await?;
-        let new_id: Uuid = row.try_get("id")?;
-
-        sqlx::query(
-            "INSERT INTO public.profiles (user_id, email, full_name, profile_completed) \
-             VALUES ($1, $2, $3, false)",
-        )
-        .bind(new_id)
-        .bind(&email)
-        .bind(full_name)
-        .execute(&mut *tx)
-        .await?;
-
-        sqlx::query("INSERT INTO public.notification_preferences (user_id) VALUES ($1)")
-            .bind(new_id)
-            .execute(&mut *tx)
-            .await?;
-
-        sqlx::query(
-            "INSERT INTO public.notifications (user_id, type, title, message) VALUES ($1, 'update', $2, $3)",
-        )
-        .bind(new_id)
-        .bind("Welcome to Telkom-In-Competition")
-        .bind("Your account is ready. Explore upcoming competitions and set deadline reminders.")
-        .execute(&mut *tx)
-        .await?;
-
-        new_id
+        Err(e) => return Err(AppError::from(e)),
     };
+
+    sqlx::query(
+        "INSERT INTO public.profiles (user_id, email, full_name, profile_completed) \
+         VALUES ($1, $2, $3, false)",
+    )
+    .bind(user_id)
+    .bind(&email)
+    .bind(full_name)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query("INSERT INTO public.notification_preferences (user_id) VALUES ($1)")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query(
+        "INSERT INTO public.notifications (user_id, type, title, message) VALUES ($1, 'update', $2, $3)",
+    )
+    .bind(user_id)
+    .bind("Welcome to Telkom-In-Competition")
+    .bind("Your account is ready. Explore upcoming competitions and set deadline reminders.")
+    .execute(&mut *tx)
+    .await?;
 
     let otp_code = issue_email_otp(&mut tx, user_id, state.config.otp_ttl_minutes).await?;
     tx.commit().await?;
@@ -258,7 +257,8 @@ pub async fn verify_otp(
          FROM auth.email_otps \
          WHERE user_id = $1 AND used_at IS NULL \
          ORDER BY created_at DESC \
-         LIMIT 1",
+         LIMIT 1 \
+         FOR UPDATE",
     )
     .bind(user_id)
     .fetch_optional(&mut *tx)
@@ -292,10 +292,16 @@ pub async fn verify_otp(
         return Err(AppError::BadRequest("Invalid verification code"));
     }
 
-    sqlx::query("UPDATE auth.email_otps SET used_at = now() WHERE id = $1")
-        .bind(otp_id)
-        .execute(&mut *tx)
-        .await?;
+    let consumed = sqlx::query(
+        "UPDATE auth.email_otps SET used_at = now() WHERE id = $1 AND used_at IS NULL RETURNING id",
+    )
+    .bind(otp_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if consumed.is_none() {
+        return Err(AppError::BadRequest("Invalid or expired verification code"));
+    }
 
     sqlx::query(
         "UPDATE auth.users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now() WHERE id = $1",
@@ -351,7 +357,8 @@ pub async fn resend_otp(
         "SELECT u.id, u.email_verified_at, p.full_name \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
-         WHERE u.email = $1",
+         WHERE u.email = $1 \
+         FOR UPDATE OF u",
     )
     .bind(&email)
     .fetch_optional(&mut *tx)
@@ -372,7 +379,13 @@ pub async fn resend_otp(
     let full_name: String = row.try_get("full_name")?;
 
     if verified_at.is_some() {
-        return Err(AppError::BadRequest("Email is already verified. Please sign in."));
+        return Ok(Json(RegisterResponse {
+            requires_verification: true,
+            email,
+            message: "If the account exists and is unverified, a new code has been sent.",
+            expires_in_seconds: state.config.otp_ttl_minutes * 60,
+            dev_otp: None,
+        }));
     }
 
     let recent = sqlx::query(
@@ -411,6 +424,7 @@ pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<AuthResponse>, AppError> {
+    verify_turnstile(&state.config, req.turnstile_token.as_deref()).await?;
     let email = normalize_email(&req.email)?;
     if req.password.is_empty() || req.password.len() > 128 {
         return Err(AppError::Unauthorized("Invalid email or password"));
@@ -438,7 +452,7 @@ pub async fn login(
     let full_name: String = row.try_get("full_name")?;
     let profile_completed: bool = row.try_get("profile_completed")?;
 
-    verify_password(&req.password, &stored_hash)?;
+    verify_password_async(req.password, stored_hash).await?;
 
     if verified_at.is_none() && role == "authenticated" {
         return Err(AppError::Forbidden("EMAIL_NOT_VERIFIED"));
@@ -622,6 +636,7 @@ pub async fn forgot_password(
     State(state): State<AppState>,
     Json(req): Json<ForgotPasswordRequest>,
 ) -> Result<Json<MessageResponse>, AppError> {
+    verify_turnstile(&state.config, req.turnstile_token.as_deref()).await?;
     let email = normalize_email(&req.email)?;
 
     let row = sqlx::query("SELECT id FROM auth.users WHERE email = $1")
@@ -663,7 +678,6 @@ pub async fn reset_password(
     validate_password(&req.new_password)?;
 
     let token_hash = hash_token(req.token.trim());
-    let new_hash = hash_password(&req.new_password)?;
 
     let mut tx = state.pool.begin().await?;
     let row = sqlx::query(
@@ -680,6 +694,7 @@ pub async fn reset_password(
         return Err(AppError::BadRequest("Invalid or expired reset token"));
     };
     let user_id: Uuid = row.try_get("user_id")?;
+    let new_hash = hash_password_async(req.new_password).await?;
 
     sqlx::query("UPDATE auth.users SET password_hash = $1, updated_at = now() WHERE id = $2")
         .bind(&new_hash)
@@ -714,18 +729,30 @@ pub async fn ensure_bootstrap_admin(pool: &PgPool, config: &Config) -> Result<()
     validate_password(raw_password)?;
 
     let mut tx = pool.begin().await?;
-    let existing = sqlx::query("SELECT id FROM auth.users WHERE email = $1")
+    let existing = sqlx::query("SELECT id, email_verified_at FROM auth.users WHERE email = $1")
         .bind(&email)
         .fetch_optional(&mut *tx)
         .await?;
 
     if let Some(row) = existing {
         let user_id: Uuid = row.try_get("id")?;
-        sqlx::query("UPDATE auth.users SET role = 'admin', updated_at = now() WHERE id = $1")
+        let verified_at: Option<DateTime<Utc>> = row.try_get("email_verified_at")?;
+        if verified_at.is_none() {
+            let password_hash = hash_password_async(raw_password.to_string()).await?;
+            sqlx::query(
+                "UPDATE auth.users SET role = 'admin', password_hash = $1, email_verified_at = now(), updated_at = now() WHERE id = $2",
+            )
+            .bind(&password_hash)
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE public.profiles SET role = 'admin' WHERE user_id = $1")
+        } else {
+            sqlx::query("UPDATE auth.users SET role = 'admin', updated_at = now() WHERE id = $1")
+                .bind(user_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        sqlx::query("UPDATE public.profiles SET role = 'admin', profile_completed = true WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
@@ -775,7 +802,7 @@ pub async fn create_reviewer(
 
     let mut tx = state.pool.begin().await?;
     let existing = sqlx::query(
-        "SELECT u.id, u.role, p.full_name \
+        "SELECT u.id, u.role, u.email_verified_at, p.full_name \
          FROM auth.users u \
          JOIN public.profiles p ON p.user_id = u.id \
          WHERE u.email = $1",
@@ -787,15 +814,39 @@ pub async fn create_reviewer(
     if let Some(row) = existing {
         let user_id: Uuid = row.try_get("id")?;
         let current_role: String = row.try_get("role")?;
+        let verified_at: Option<DateTime<Utc>> = row.try_get("email_verified_at")?;
         let full_name: String = row.try_get("full_name")?;
         if current_role == "admin" {
             return Err(AppError::BadRequest("Cannot change role of an admin account"));
         }
-        sqlx::query("UPDATE auth.users SET role = 'reviewer', updated_at = now() WHERE id = $1")
+        if verified_at.is_none() {
+            let password = req.password.as_deref().ok_or(AppError::BadRequest(
+                "Password is required because this email is unverified",
+            ))?;
+            validate_password(password)?;
+            let password_hash = hash_password_async(password.to_string()).await?;
+            sqlx::query(
+                "UPDATE auth.users \
+                 SET role = 'reviewer', password_hash = $1, email_verified_at = now(), updated_at = now() \
+                 WHERE id = $2",
+            )
+            .bind(&password_hash)
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE public.profiles SET role = 'reviewer' WHERE user_id = $1")
+            sqlx::query(
+                "UPDATE auth.email_otps SET used_at = now() WHERE user_id = $1 AND used_at IS NULL",
+            )
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query("UPDATE auth.users SET role = 'reviewer', updated_at = now() WHERE id = $1")
+                .bind(user_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        sqlx::query("UPDATE public.profiles SET role = 'reviewer', profile_completed = true WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
@@ -1037,6 +1088,57 @@ async fn deliver_otp_email(
     } else {
         Ok(None)
     }
+}
+
+#[derive(Deserialize)]
+struct TurnstileVerifyResponse {
+    success: bool,
+}
+
+async fn verify_turnstile(config: &Config, token: Option<&str>) -> Result<(), AppError> {
+    let Some(secret) = config.turnstile_secret_key.as_deref() else {
+        return Ok(());
+    };
+    let token = token
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 2048)
+        .ok_or(AppError::BadRequest("Please complete the security verification."))?;
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| AppError::Internal(format!("turnstile http client error: {e}")))?;
+
+    let resp = client
+        .post("https://challenges.cloudflare.com/turnstile/v0/siteverify")
+        .form(&[("secret", secret), ("response", token)])
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(format!("turnstile verify request failed: {e}")))?;
+
+    let parsed: TurnstileVerifyResponse = resp
+        .json()
+        .await
+        .map_err(|e| AppError::Internal(format!("turnstile parse error: {e}")))?;
+
+    if !parsed.success {
+        return Err(AppError::BadRequest(
+            "Security verification failed. Please try again.",
+        ));
+    }
+    Ok(())
+}
+
+async fn hash_password_async(password: String) -> Result<String, AppError> {
+    tokio::task::spawn_blocking(move || hash_password(&password))
+        .await
+        .map_err(|e| AppError::Internal(format!("password hash task failed: {e}")))?
+}
+
+async fn verify_password_async(password: String, hash: String) -> Result<(), AppError> {
+    tokio::task::spawn_blocking(move || verify_password(&password, &hash))
+        .await
+        .map_err(|e| AppError::Internal(format!("password verify task failed: {e}")))?
 }
 
 fn verify_password(password: &str, hash: &str) -> Result<(), AppError> {
